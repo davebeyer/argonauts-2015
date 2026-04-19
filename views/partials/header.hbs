@@ -1,0 +1,52 @@
+<header class="site-header" id="site-header">
+  <div class="header-inner">
+    <a href="/" class="logo">
+      {{#if logoUrl}}
+        <img src="{{logoUrl}}" alt="{{siteName}}" class="logo-img">
+        {{#if showSiteName}}<span class="logo-main">{{siteName}}</span>{{/if}}
+      {{else}}
+        <svg class="logo-icon" viewBox="0 0 252 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="logo-donut-clip" clip-rule="evenodd">
+            <path clip-rule="evenodd"
+                  d="M0,0 L252,0 L252,140 L0,140 Z
+                     M126,54 a16,16 0 1,0 0.001,0 Z"/>
+          </clipPath>
+        </defs>
+        <path d="M4,70 Q44,12 126,12 Q208,12 248,70 Q208,128 126,128 Q44,128 4,70 Z"
+              fill="none" stroke="#40aadd" stroke-width="9" stroke-linejoin="round"/>
+        <g clip-path="url(#logo-donut-clip)">
+          <ellipse rx="36" ry="11" fill="rgba(64,170,221,0.75)" transform="translate(126,70) rotate(0)   translate(0,-14)"/>
+          <ellipse rx="36" ry="11" fill="rgba(26,106,153,0.45)"  transform="translate(126,70) rotate(60)  translate(0,-14)"/>
+          <ellipse rx="36" ry="11" fill="rgba(64,170,221,0.75)" transform="translate(126,70) rotate(120) translate(0,-14)"/>
+          <ellipse rx="36" ry="11" fill="rgba(26,106,153,0.45)"  transform="translate(126,70) rotate(180) translate(0,-14)"/>
+          <ellipse rx="36" ry="11" fill="rgba(64,170,221,0.75)" transform="translate(126,70) rotate(240) translate(0,-14)"/>
+          <ellipse rx="36" ry="11" fill="rgba(26,106,153,0.45)"  transform="translate(126,70) rotate(300) translate(0,-14)"/>
+        </g>
+        <circle cx="126" cy="70" r="16" fill="none" stroke="#40aadd" stroke-width="3" opacity="0.75"/>
+        <line x1="88"  y1="16" x2="96"  y2="27" stroke="#40aadd" stroke-width="9" stroke-linecap="round"/>
+        <line x1="126" y1="12" x2="126" y2="24" stroke="#40aadd" stroke-width="9" stroke-linecap="round"/>
+        <line x1="164" y1="16" x2="156" y2="27" stroke="#40aadd" stroke-width="9" stroke-linecap="round"/>
+      </svg>
+      {{#if showSiteName}}<span class="logo-main">{{siteName}}</span>{{/if}}
+      {{/if}}
+    </a>
+    <nav class="main-nav" id="main-nav">
+      <a href="/gallery">Galleries</a>
+      <a href="/library">Library</a>
+      <a href="/about">About</a>
+      {{#if isAdmin}}
+        <a href="/admin" class="nav-admin">Admin</a>
+      {{/if}}
+    </nav>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+{{#if success}}
+  <div class="flash-messages"><div class="flash flash-success">{{success}}</div></div>
+{{/if}}
+{{#if error}}
+  <div class="flash-messages"><div class="flash flash-error">{{error}}</div></div>
+{{/if}}

@@ -1,0 +1,234 @@
+<div class="admin-section">
+  <input type="hidden" id="gallery-order-id" value="{{gallery.id}}">
+
+  <div class="admin-header">
+    <div>
+      <a href="/admin" class="admin-breadcrumb">Admin</a> /
+      <a href="/admin/galleries" class="admin-breadcrumb">Galleries</a>
+      <h1>{{gallery.title}}</h1>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a href="/admin/galleries" class="btn-secondary">← All Galleries</a>
+      <a href="/gallery?id={{gallery.id}}" class="btn-secondary" target="_blank">View Gallery</a>
+    </div>
+  </div>
+
+  {{!-- ── Settings ─────────────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Settings</h2>
+    <form method="POST" action="/admin/gallery/{{gallery.id}}/settings" class="settings-form">
+      <div class="form-group">
+        <label>Title</label>
+        <input type="text" name="title" value="{{gallery.title}}" placeholder="Gallery title" required>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea name="description" rows="3" placeholder="Shown on the gallery page and listing…">{{gallery.description}}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Audio file <small>(path relative to photos root)</small></label>
+        <input type="text" name="audioFile" value="{{gallery.audioFile}}" placeholder="e.g. 0_Music/track.mp3">
+      </div>
+      <div class="form-group">
+        <label>Minimum rating (0 = any)</label>
+        <select name="minRating" class="exif-folder-select" style="min-width:140px;">
+          <option value="0" {{#if (eq gallery.minRating 0)}}selected{{/if}}>Any rating</option>
+          <option value="1" {{#if (eq gallery.minRating 1)}}selected{{/if}}>★ or higher</option>
+          <option value="2" {{#if (eq gallery.minRating 2)}}selected{{/if}}>★★ or higher</option>
+          <option value="3" {{#if (eq gallery.minRating 3)}}selected{{/if}}>★★★ or higher</option>
+          <option value="4" {{#if (eq gallery.minRating 4)}}selected{{/if}}>★★★★ or higher</option>
+          <option value="5" {{#if (eq gallery.minRating 5)}}selected{{/if}}>★★★★★ only</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Keywords <small>(any of these — leave empty for all)</small></label>
+        <div class="keyword-picker" data-selected="{{keywordsJson}}" id="settings-kw-picker">
+          <input type="text" class="kw-search" placeholder="Search keywords…" autocomplete="off">
+          <div class="kw-selected"></div>
+          <div class="kw-dropdown"></div>
+        </div>
+        <input type="hidden" name="keywords" id="settings-kw-hidden" value="{{gallery.keywords}}">
+      </div>
+      {{#if sections.length}}
+      <div class="form-group">
+        <label>Section</label>
+        <select name="sectionId" class="exif-folder-select">
+          <option value="">— No section —</option>
+          {{#each sections}}
+            <option value="{{id}}" {{#if (eq id ../gallery.sectionId)}}selected{{/if}}>{{title}}</option>
+          {{/each}}
+        </select>
+      </div>
+      {{/if}}
+      <div class="form-group">
+        <label>Photo side on home page</label>
+        <label class="radio-label"><input type="radio" name="side" value="auto"  {{#if (neq gallery.side "left")}}{{#if (neq gallery.side "right")}}checked{{/if}}{{/if}}> Auto (alternates)</label>
+        <label class="radio-label"><input type="radio" name="side" value="left"  {{#if (eq gallery.side "left")}}checked{{/if}}> Photos on left</label>
+        <label class="radio-label"><input type="radio" name="side" value="right" {{#if (eq gallery.side "right")}}checked{{/if}}> Photos on right</label>
+      </div>
+      <div class="form-group">
+        <label>Default ordering <small>(for photos not in custom order)</small></label>
+        <label class="radio-label"><input type="radio" name="defaultOrder" value="date"     {{#if (neq defaultOrder "filename")}}{{#if (neq defaultOrder "random")}}checked{{/if}}{{/if}}> By capture date</label>
+        <label class="radio-label"><input type="radio" name="defaultOrder" value="filename" {{#if (eq defaultOrder "filename")}}checked{{/if}}> By filename</label>
+        <label class="radio-label"><input type="radio" name="defaultOrder" value="random"   {{#if (eq defaultOrder "random")}}checked{{/if}}> Random (shuffled each visit)</label>
+      </div>
+      <div class="form-group form-check">
+        <label><input type="checkbox" name="isFeatured" {{#if gallery.isFeatured}}checked{{/if}}> Show on home page (featured scroll panel)</label>
+      </div>
+      <button type="submit" class="btn-primary">Save Settings</button>
+    </form>
+  </div>
+
+  {{!-- ── Cover Photo & Order ──────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Cover Photo &amp; Order</h2>
+    <p class="admin-hint">
+      Drag photos from <strong>Default Order</strong> up into <strong>Custom Order</strong> to pin them. Click ↑↓ arrows to promote/demote. Set a cover photo for the gallery listing card.
+    </p>
+
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center;">
+      <button type="button" id="sort-by-date-btn" class="btn-secondary">Clear Custom Order</button>
+      <span id="cover-status" style="font-size:0.8rem;color:var(--mid);">{{#if coverPhoto}}Cover: <strong style="color:var(--white);">{{coverPhoto}}</strong>{{/if}}</span>
+      <button type="button" id="clear-cover-btn" class="btn-danger-sm" style="{{#unless coverPhoto}}display:none{{/unless}}">Clear Cover</button>
+    </div>
+
+    <div class="order-sections">
+      <div class="order-section order-section-pinned" id="order-pinned">
+        <div class="order-section-header">
+          <span class="order-section-label">Custom Order</span>
+          <span class="order-section-count" id="pinned-count">{{pinned.length}} photos</span>
+        </div>
+        <div class="order-drop-hint" id="pinned-empty-hint" {{#if pinned.length}}style="display:none"{{/if}}>
+          Drag photos here to pin them at the top
+        </div>
+        <div class="admin-photo-grid order-grid" id="gallery-sortable-pinned">
+          {{#each pinned}}
+            {{> admin-order-card arrowClass="order-demote-btn" arrowTitle="Remove from custom order" arrowPoints="6 9 12 15 18 9"}}
+          {{/each}}
+        </div>
+      </div>
+
+      <div class="order-divider">
+        <span>↑ Custom Order &nbsp;|&nbsp; Default Order ↓</span>
+      </div>
+
+      <div class="order-section order-section-date" id="order-date">
+        <div class="order-section-header">
+          <span class="order-section-label">Default Order{{#if (eq defaultOrder "random")}} (random){{/if}}{{#if (eq defaultOrder "filename")}} (by filename){{/if}}{{#if (neq defaultOrder "filename")}}{{#if (neq defaultOrder "random")}} (by date){{/if}}{{/if}}</span>
+          <span class="order-section-count" id="date-count">{{dateOrdered.length}} photos</span>
+        </div>
+        <div class="admin-photo-grid order-grid" id="gallery-sortable-date">
+          {{#each dateOrdered}}
+            {{> admin-order-card arrowClass="order-promote-btn" arrowTitle="Add to custom order" arrowPoints="18 15 12 9 6 15"}}
+          {{/each}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{!-- Cover photo forms (one per photo card, submitted via JS) --}}
+<script id="all-keywords-data" type="application/json">{{{allKeywordsJson}}}</script>
+<script>
+(function() {
+  // ── Keyword picker for settings form ─────────────────────────────────────
+  let allKeywords = [];
+  try { allKeywords = JSON.parse(document.getElementById('all-keywords-data').textContent); } catch(_) {}
+
+  const pickerEl   = document.getElementById('settings-kw-picker');
+  const hiddenKw   = document.getElementById('settings-kw-hidden');
+  const searchInput = pickerEl.querySelector('.kw-search');
+  const selectedDiv = pickerEl.querySelector('.kw-selected');
+  const dropdown    = pickerEl.querySelector('.kw-dropdown');
+  let selected = [];
+  try { selected = JSON.parse(pickerEl.dataset.selected || '[]'); } catch(_) {}
+
+  function renderKw() {
+    selectedDiv.innerHTML = selected.map(k =>
+      `<span class="kw-tag">${k}<button type="button" data-kw="${k}" class="kw-remove">×</button></span>`
+    ).join('');
+    hiddenKw.value = selected.join(',');
+  }
+  function showDropdown(filter) {
+    const lower = filter.toLowerCase();
+    const matches = allKeywords.filter(k => k.keyword.toLowerCase().includes(lower) && !selected.includes(k.keyword)).slice(0, 20);
+    dropdown.innerHTML = matches.map(k =>
+      `<div class="kw-option" data-kw="${k.keyword}">${k.keyword} <span class="keyword-count">${k.photo_count}</span></div>`
+    ).join('') || '<div class="kw-option kw-none">No matches</div>';
+    dropdown.style.display = (matches.length || lower) ? 'block' : 'none';
+  }
+  searchInput.addEventListener('input', () => showDropdown(searchInput.value));
+  searchInput.addEventListener('focus', () => showDropdown(searchInput.value));
+  dropdown.addEventListener('mousedown', e => {
+    const opt = e.target.closest('.kw-option[data-kw]');
+    if (!opt) return; e.preventDefault();
+    selected.push(opt.dataset.kw); searchInput.value = ''; dropdown.style.display = 'none'; renderKw();
+  });
+  selectedDiv.addEventListener('click', e => {
+    const btn = e.target.closest('.kw-remove');
+    if (!btn) return; selected = selected.filter(k => k !== btn.dataset.kw); renderKw();
+  });
+  document.addEventListener('click', e => { if (!pickerEl.contains(e.target)) dropdown.style.display = 'none'; });
+  renderKw();
+
+  // ── Cover photo buttons ───────────────────────────────────────────────────
+  const galleryId    = document.getElementById('gallery-order-id')?.value || '';
+  const coverStatus  = document.getElementById('cover-status');
+  const clearCoverBtn = document.getElementById('clear-cover-btn');
+  let currentCoverPath = coverStatus?.querySelector('strong')?.textContent?.trim() || '';
+
+  function applyCoverState(newCoverPath) {
+    currentCoverPath = newCoverPath;
+    // Update status text
+    if (coverStatus) {
+      coverStatus.innerHTML = newCoverPath
+        ? `Cover: <strong style="color:var(--white);">${newCoverPath}</strong>`
+        : '';
+    }
+    if (clearCoverBtn) clearCoverBtn.style.display = newCoverPath ? '' : 'none';
+    // Update card highlights and button labels
+    document.querySelectorAll('.admin-photo-item').forEach(card => {
+      const lp = card.dataset.localpath || '';
+      const isNowCover = lp === newCoverPath;
+      card.classList.toggle('is-cover', isNowCover);
+      const btn = card.querySelector('.cover-set-btn');
+      if (btn) btn.textContent = isNowCover ? '✓ Cover' : 'Set Cover';
+    });
+  }
+
+  async function setCover(localPath) {
+    await fetch('/admin/gallery/' + galleryId + '/cover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localPath }),
+    });
+    applyCoverState(localPath);
+  }
+
+  // Clear cover button
+  clearCoverBtn?.addEventListener('click', () => setCover(''));
+
+  // Inject Set Cover button into each photo card
+  document.querySelectorAll('.admin-photo-controls-row').forEach(row => {
+    const card      = row.closest('.admin-photo-item');
+    const localPath = card?.dataset.localpath || '';
+    if (!localPath || !galleryId) return;
+
+    const isCover  = card.classList.contains('is-cover');
+    const coverBtn = document.createElement('button');
+    coverBtn.type        = 'button';
+    coverBtn.className   = 'btn-secondary-sm cover-set-btn';
+    coverBtn.textContent = isCover ? '✓ Cover' : 'Set Cover';
+    coverBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const nowCover = card.classList.contains('is-cover');
+      await setCover(nowCover ? '' : localPath);
+    });
+    const arrow = row.querySelector('.order-demote-btn, .order-promote-btn');
+    if (arrow) row.insertBefore(coverBtn, arrow); else row.appendChild(coverBtn);
+  });
+
+  // Apply initial cover state from server-rendered value
+  if (currentCoverPath) applyCoverState(currentCoverPath);
+})();
+</script>

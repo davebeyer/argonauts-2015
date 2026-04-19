@@ -1,0 +1,4 @@
+# Ignore all runtime data files — these are machine-specific and never committed.
+# This file itself is committed so the data/ directory exists on a fresh clone.
+*
+!.gitignore

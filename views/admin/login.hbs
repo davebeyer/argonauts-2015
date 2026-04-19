@@ -1,0 +1,26 @@
+<div class="admin-login">
+  <div class="admin-login-box">
+    <div class="admin-logo">{{siteName}}</div>
+    <h1>Admin Login</h1>
+    {{#if error}}<div class="flash flash-error">{{error}}</div>{{/if}}
+    <form method="POST" action="/admin/login">
+      {{#if returnTo}}<input type="hidden" name="returnTo" value="{{returnTo}}">{{/if}}
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" required autofocus>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required>
+      </div>
+      <button type="submit" class="btn-primary">Login</button>
+    </form>
+    <a href="/" class="admin-back-link">Back to site</a>
+  </div>
+</div>
+<script>
+// Submit on Enter from any input in the login form
+document.querySelector('.admin-login form')?.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.preventDefault(); this.submit(); }
+});
+</script>

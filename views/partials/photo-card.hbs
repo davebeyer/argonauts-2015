@@ -1,0 +1,48 @@
+{{!--
+  Public photo card partial — used in gallery.hbs and featured.hbs
+  Context: each photo in {{#each photos}}
+  Parent context available via ../isAdmin etc.
+--}}
+<div class="photo-strip-item-wrap" style="grid-row: span {{#if gridRowSpan}}{{gridRowSpan}}{{else}}25{{/if}};">
+  {{#if (eq type "video")}}
+    <a href="{{url}}"
+       class="photo-strip-item glightbox video-thumb-link"
+       data-type="video"
+       data-description="{{caption}}">
+      {{#if posterUrl}}
+        <img src="{{posterUrl}}" alt="{{#if title}}{{title}}{{else}}{{caption}}{{/if}}" loading="lazy" class="video-poster-img">
+      {{else}}
+        <video class="video-thumb" src="{{url}}" preload="metadata" muted playsinline></video>
+      {{/if}}
+      <div class="video-play-overlay">
+        <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+      </div>
+      {{#if title}}<p class="photo-caption photo-caption-title">{{title}}</p>{{/if}}
+      {{#if caption}}<p class="photo-caption">{{caption}}</p>{{/if}}
+    </a>
+  {{else}}
+    <a href="{{url}}" class="photo-strip-item glightbox" data-type="image" data-description="{{caption}}">
+      <img src="{{url}}" alt="{{#if title}}{{title}}{{else}}{{caption}}{{/if}}" loading="lazy">
+      {{#if title}}<p class="photo-caption photo-caption-title">{{title}}</p>{{/if}}
+      {{#if caption}}<p class="photo-caption">{{caption}}</p>{{/if}}
+    </a>
+  {{/if}}
+  <div class="photo-card-btns">
+    <button class="photo-exif-btn" data-url="{{url}}" data-admin="{{#if ../isAdmin}}1{{/if}}" data-print-url="{{printUrl}}" aria-label="Show photo info">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="8.5"/>
+        <line x1="12" y1="11" x2="12" y2="16"/>
+      </svg>
+    </button>
+    {{#if printUrl}}
+      <a href="/print?url={{url}}" class="photo-print-btn" aria-label="Order print" title="Order a print">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+      </a>
+    {{/if}}
+  </div>
+</div>

@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+public/js/
+
+# Runtime data (site-specific, not to be committed)
+data/exif.db
+data/galleries.json
+data/sessions/
+data/*.log
+
+# Google API credentials
+config/google-api-config.json
+config/service-account.json
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code machine-specific context
+CLAUDE.local.md

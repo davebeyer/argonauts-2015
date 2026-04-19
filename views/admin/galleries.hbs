@@ -1,0 +1,76 @@
+<div class="admin-section">
+  <div class="admin-header">
+    <div>
+      <a href="/admin" class="admin-breadcrumb">Dashboard</a>
+      <h1>Galleries</h1>
+    </div>
+  </div>
+  <div class="admin-card-panel">
+    <h2>Galleries</h2>
+    <p class="admin-hint">Gallery folders are managed externally. Use Settings to configure title, description, password, visibility, cover photo, and slideshow audio.</p>
+    {{#if galleries.length}}
+      <div class="admin-gallery-list">
+        {{#each galleries}}
+          <div class="admin-gallery-row">
+            <div class="admin-gallery-thumb">
+              {{#if coverPhoto}}
+                <img src="{{coverPhoto}}" alt="{{title}}">
+              {{else}}
+                <div class="gallery-card-placeholder"></div>
+              {{/if}}
+            </div>
+            <div class="admin-gallery-info">
+              <strong>{{title}}</strong>
+              <span>{{photoCount}} photos</span>
+              {{#if password}}<span class="badge-locked">&#128274; Password protected</span>{{/if}}
+            </div>
+            <div class="admin-gallery-actions">
+              <a href="/admin/galleries/{{slug}}" class="btn-secondary">Cover &amp; Order</a>
+              <details class="settings-dropdown">
+                <summary class="btn-secondary">Settings</summary>
+                <form method="POST" action="/admin/galleries/{{slug}}/settings" class="settings-form">
+                  <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" name="title" value="{{title}}">
+                  </div>
+                  <div class="form-group">
+                    <label>Description</label>
+                    <textarea name="description">{{description}}</textarea>
+                  </div>
+                  <div class="form-group">
+                    <label>Password (leave blank for public)</label>
+                    <input type="text" name="password" value="{{password}}">
+                  </div>
+                  <div class="form-group form-check">
+                    <label><input type="checkbox" name="visible" {{#if visible}}checked{{/if}}> Visible</label>
+                  </div>
+                  <div class="form-group">
+                    <label style="display:block;margin-bottom:8px;">Show original photos (when _web exports exist)</label>
+                    <label class="radio-label"><input type="radio" name="folderMode" value="exports"  {{#if (neq folderMode "originals")}}{{#if (neq folderMode "originals-admin")}}checked{{/if}}{{/if}}> Exports only — show _web exports (default)</label>
+                    <label class="radio-label"><input type="radio" name="folderMode" value="originals" {{#if (eq folderMode "originals")}}checked{{/if}}> Originals — always show original folder</label>
+                    <label class="radio-label"><input type="radio" name="folderMode" value="originals-admin"  {{#if (eq folderMode "originals-admin")}}checked{{/if}}> Admin only — show original folder when signed in as Admin</label>
+                  </div>
+                  {{#if slideshowAudio}}
+                    <div class="form-group form-check">
+                      <label><input type="checkbox" name="removeAudio"> Remove slideshow audio ({{slideshowAudio}})</label>
+                    </div>
+                  {{/if}}
+                  <button type="submit" class="btn-primary">Save Settings</button>
+                </form>
+                <form method="POST" action="/admin/galleries/{{slug}}/audio" enctype="multipart/form-data" class="settings-form" style="margin-top:12px;border-top:1px solid rgba(255,255,255,0.08);padding-top:12px;">
+                  <div class="form-group">
+                    <label>Slideshow audio <small>(mp3 / ogg / m4a, max 50 MB)</small></label>
+                    <input type="file" name="audio" accept="audio/*" required>
+                  </div>
+                  <button type="submit" class="btn-secondary">Upload Audio</button>
+                </form>
+              </details>
+            </div>
+          </div>
+        {{/each}}
+      </div>
+    {{else}}
+      <div class="empty-state"><p>No galleries found. Add photo folders to your gallery directory.</p></div>
+    {{/if}}
+  </div>
+</div>

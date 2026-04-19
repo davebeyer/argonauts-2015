@@ -1,0 +1,6 @@
+# Google API credentials — contain private keys, never commit
+google-api-config.json
+service-account.json
+
+# Site identity config
+site.json

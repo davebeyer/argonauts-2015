@@ -1,0 +1,88 @@
+<div class="page-hero">
+  <h1>Galleries</h1>
+  {{#if isAdmin}}
+  <a href="/admin/galleries" class="btn-admin-manage" style="margin-top:20px;display:inline-flex;">Manage Galleries</a>
+  {{/if}}
+</div>
+<section class="galleries-page">
+  {{#if hasSections}}
+
+    {{!-- Sectioned layout --}}
+    {{#each sectionedItems}}
+    <div class="gallery-section">
+      <div class="gallery-section-header">
+        <h2 class="gallery-section-title">{{title}}</h2>
+        {{#if description}}<p class="gallery-section-desc">{{description}}</p>{{/if}}
+      </div>
+      <div class="gallery-grid gallery-grid-large">
+        {{#each galleries}}
+          <a href="{{href}}" class="gallery-card {{#if @first}}gallery-card-hero{{/if}}">
+            <div class="gallery-card-img">
+              {{#if cover}}
+                <img src="{{cover}}" alt="{{title}}" loading="lazy">
+              {{else}}
+                <div class="gallery-card-placeholder"></div>
+              {{/if}}
+            </div>
+            <div class="gallery-card-info">
+              <h3>{{title}}</h3>
+            </div>
+          </a>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+
+    {{!-- Unsectioned galleries in "Other" if any --}}
+    {{#if unsectioned.length}}
+    <div class="gallery-section">
+      <div class="gallery-section-header">
+        <h2 class="gallery-section-title">Other</h2>
+      </div>
+      <div class="gallery-grid gallery-grid-large">
+        {{#each unsectioned}}
+          <a href="{{href}}" class="gallery-card">
+            <div class="gallery-card-img">
+              {{#if cover}}
+                <img src="{{cover}}" alt="{{title}}" loading="lazy">
+              {{else}}
+                <div class="gallery-card-placeholder"></div>
+              {{/if}}
+            </div>
+            <div class="gallery-card-info">
+              <h3>{{title}}</h3>
+            </div>
+          </a>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
+  {{else}}
+
+    {{!-- Flat layout (no sections defined) --}}
+    {{#if galleries.length}}
+      <div class="gallery-grid gallery-grid-large">
+        {{#each galleries}}
+          <a href="{{href}}" class="gallery-card">
+            <div class="gallery-card-img">
+              {{#if cover}}
+                <img src="{{cover}}" alt="{{title}}" loading="lazy">
+              {{else}}
+                <div class="gallery-card-placeholder"></div>
+              {{/if}}
+            </div>
+            <div class="gallery-card-info">
+              <h3>{{title}}</h3>
+            </div>
+          </a>
+        {{/each}}
+      </div>
+    {{else}}
+      <div class="empty-state">
+        <p>No galleries configured yet. Add galleries in the <a href="/admin/galleries">Admin galleries settings</a>.</p>
+      </div>
+    {{/if}}
+
+  {{/if}}
+</section>

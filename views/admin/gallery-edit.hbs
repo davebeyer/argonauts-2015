@@ -1,0 +1,128 @@
+<div class="admin-section">
+  <div class="admin-header">
+    <div>
+      <div class="admin-breadcrumb-row">
+        <a href="/admin" class="admin-breadcrumb">Admin</a>
+        {{#each breadcrumbs}}
+          <span class="admin-breadcrumb-sep">/</span>
+          <a href="{{href}}" class="admin-breadcrumb" target="_blank">{{label}}</a>
+        {{/each}}
+      </div>
+      <h1>Manage: {{gallery.title}}</h1>
+    </div>
+    <a href="/library/{{slug}}" class="btn-secondary" target="_blank">View Gallery</a>
+  </div>
+
+  {{!-- ── Settings ────────────────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Settings</h2>
+    <p class="admin-hint">Title and caption are set in Lightroom and stored in EXIF — not editable here.</p>
+    <form method="POST" action="/admin/library/{{slug}}/settings" class="settings-form">
+      <div class="form-group">
+        <label>Password <small>(leave blank for public)</small></label>
+        <input type="text" name="password" value="{{gallery.password}}" autocomplete="off">
+      </div>
+      <div class="form-group form-check">
+        <label><input type="checkbox" name="visible" {{#if gallery.visible}}checked{{/if}}> Visible to public</label>
+      </div>
+      <div class="form-group">
+        <label>Photo folder mode</label>
+        {{#if folderModeNote}}<p class="admin-hint" style="margin-bottom:8px;">Current effective mode: <strong>{{folderMode}}</strong> <em>({{folderModeNote}})</em></p>{{/if}}
+        <label class="radio-label">
+          <input type="radio" name="folderMode" value="exports-prefer"
+            {{#if (eq folderMode "exports-prefer")}}checked{{/if}}>
+          Prefer exports — show <code>_web</code> exports if they exist, otherwise show originals
+          {{#if (eq folderModeNote "default")}}{{#if (eq folderMode "exports-prefer")}}<em>(current default)</em>{{/if}}{{/if}}
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="folderMode" value="exports-only"
+            {{#if (eq folderMode "exports-only")}}checked{{/if}}>
+          Exports only — show <code>_web</code> exports only; nothing if no <code>_web</code> folder
+          {{#if (eq folderModeNote "default")}}{{#if (eq folderMode "exports-only")}}<em>(current default)</em>{{/if}}{{/if}}
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="folderMode" value="both"
+            {{#if (eq folderMode "both")}}checked{{/if}}>
+          Both — show originals and <code>_web</code> exports merged together
+          {{#if (eq folderModeNote "default")}}{{#if (eq folderMode "both")}}<em>(current default)</em>{{/if}}{{/if}}
+        </label>
+        <p class="admin-hint">Leave unset to inherit from parent folder or site default. <a href="/admin/library/{{slug}}/settings" style="color:var(--gold)" onclick="document.querySelector('[name=folderMode]:checked').value='';return false;">Clear override</a></p>
+      </div>
+      <div class="form-group">
+        <label>Slideshow audio <small>(path relative to photos root, e.g. <code>2026/venice/audio.mp3</code>)</small></label>
+        <input type="text" name="slideshowAudio" value="{{slideshowAudio}}" placeholder="Leave blank for no audio" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Child galleries display</label>
+        <label class="radio-label">
+          <input type="radio" name="childDisplay" value="grouped" {{#if (neq childDisplay "flat")}}checked{{/if}}>
+          Grouped — show sub-gallery cards above this gallery's photos (default)
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="childDisplay" value="flat" {{#if (eq childDisplay "flat")}}checked{{/if}}>
+          Flat — merge all photos from sub-galleries into one grid (hides sub-gallery cards)
+        </label>
+      </div>
+      <div class="form-group">
+        <label>Default ordering <small>(for photos not in custom order)</small></label>
+        <label class="radio-label"><input type="radio" name="defaultOrder" value="date" {{#if (neq defaultOrder "filename")}}{{#if (neq defaultOrder "random")}}checked{{/if}}{{/if}}> By capture date</label>
+        <label class="radio-label"><input type="radio" name="defaultOrder" value="filename" {{#if (eq defaultOrder "filename")}}checked{{/if}}> By filename</label>
+        <label class="radio-label"><input type="radio" name="defaultOrder" value="random" {{#if (eq defaultOrder "random")}}checked{{/if}}> Random (shuffled each visit)</label>
+      </div>
+      <button type="submit" class="btn-primary">Save Settings</button>
+    </form>
+  </div>
+
+  {{!-- ── Cover Photo & Order ─────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Cover Photo &amp; Order</h2>
+    <p class="admin-hint">
+      Drag photos to reorder. Drag from <strong>Default Order</strong> up into <strong>Custom Order</strong> to pin them. Drag back down to unpin.
+      {{#if coverPhoto}}
+        Current cover: <strong>{{coverPhoto}}</strong>
+        <form method="POST" action="/admin/library/{{slug}}/cover" style="display:inline;margin-left:12px;">
+          <input type="hidden" name="filename" value="">
+          <button type="submit" class="btn-danger-sm">Clear Cover</button>
+        </form>
+      {{/if}}
+    </p>
+    <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+      <button type="button" id="sort-by-date-btn" class="btn-secondary">Clear Custom Order</button>
+    </div>
+
+    <div class="order-sections">
+      {{!-- TOP: manually pinned --}}
+      <div class="order-section order-section-pinned">
+        <div class="order-section-header">
+          <span class="order-section-label">Custom Order</span>
+          <span class="order-section-count" id="pinned-count">{{pinnedPhotos.length}} photos</span>
+        </div>
+        <div class="order-drop-hint" id="pinned-empty-hint" {{#if pinnedPhotos.length}}style="display:none"{{/if}}>
+          Drag photos here to pin them at the top
+        </div>
+        <div class="order-grid sortable" id="gallery-sortable-pinned" data-slug="{{slug}}" data-section="pinned">
+          {{#each pinnedPhotos}}
+            {{> admin-order-card arrowClass="order-demote-btn" arrowTitle="Remove from custom order" arrowPoints="6 9 12 15 18 9"}}
+          {{/each}}
+        </div>
+      </div>
+
+      <div class="order-divider">
+        <span>↑ Custom Order &nbsp;|&nbsp; Default Order ↓</span>
+      </div>
+
+      {{!-- BOTTOM: date-sorted --}}
+      <div class="order-section order-section-date">
+        <div class="order-section-header">
+          <span class="order-section-label">Default Order</span>
+          <span class="order-section-count" id="date-count">{{dateSortedPhotos.length}} photos</span>
+        </div>
+        <div class="order-grid" id="gallery-sortable-date" data-slug="{{slug}}" data-section="date">
+          {{#each dateSortedPhotos}}
+            {{> admin-order-card arrowClass="order-promote-btn" arrowTitle="Add to custom order" arrowPoints="18 15 12 9 6 15"}}
+          {{/each}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

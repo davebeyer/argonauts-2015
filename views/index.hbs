@@ -1,0 +1,108 @@
+<div class="hp-scroll-container" id="hp-scroll-container">
+
+  {{!-- Panel 0: Splash --}}
+  <div class="hp-track" style="--panel-index:0">
+    <section class="hp-panel splash-screen" id="splash">
+      {{#if hasSplash}}
+        <div class="splash-bg splash-bg-a" id="splash-bg-a"></div>
+        <div class="splash-bg splash-bg-b" id="splash-bg-b"></div>
+      {{else}}
+        <div class="splash-bg splash-placeholder"></div>
+      {{/if}}
+      <div class="splash-overlay"></div>
+      <div class="splash-content">
+        <h1 class="splash-title">{{siteName}}</h1>
+      </div>
+      {{#if hasDrift}}
+      <div class="floating-photos" id="floating-photos" data-photos="{{driftUrlsJson}}" data-all-photos="{{driftAllJson}}">
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+        <div class="floating-photo"><div class="floating-photo-inner"><div class="floating-photo-face floating-photo-front"><img src="" alt=""></div><div class="floating-photo-face floating-photo-back"><img src="" alt=""></div></div></div>
+      </div>
+      {{/if}}
+    </section>
+  </div>
+
+  {{!-- Panels 1…N: one per featured gallery --}}
+  {{#each featuredPanels}}
+  <div class="hp-track" style="--panel-index:{{inc @index}}" id="hp-panel-{{inc @index}}">
+    <section class="hp-panel hp-featured-panel hp-featured-{{side}}" data-href="{{href}}">
+
+      {{!-- Photo side: mini slideshow --}}
+      <div class="hp-feat-media">
+        {{#if hasPhotos}}
+          <div class="hp-feat-slideshow" id="hpfs-{{id}}">
+            <div class="hp-feat-layer hp-feat-a" id="hpfs-a-{{id}}"></div>
+            <div class="hp-feat-layer hp-feat-b" id="hpfs-b-{{id}}"></div>
+            {{#if audioUrl}}
+            <audio class="hp-feat-audio" src="{{audioUrl}}" loop preload="auto"></audio>
+            {{/if}}
+            <script class="hp-feat-data" type="application/json">{{{photoUrlsJson}}}</script>
+          </div>
+
+        {{else}}
+          <div class="hp-feat-empty">No matching photos</div>
+        {{/if}}
+      </div>
+
+      {{!-- Text side --}}
+      <div class="hp-feat-text">
+        <h2 class="hp-feat-title">{{title}}</h2>
+        {{#if description}}<div class="hp-feat-desc">{{{description}}}</div>{{/if}}
+        <div class="hp-feat-actions">
+          <a href="{{galleryHref}}" class="hp-feat-explore">
+            Go to Gallery
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polygon points="5 3 19 12 5 21"/></svg>
+          </a>
+          {{#if audioUrl}}
+          <button class="hp-feat-mute" id="hpfs-mute-{{id}}" aria-label="Toggle audio" title="Toggle audio">
+            <svg class="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+            <svg class="icon-unmuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="display:none">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+          </button>
+          {{/if}}
+        </div>
+      </div>
+
+    </section>
+  </div>
+  {{/each}}
+
+</div>
+
+{{!-- Scroll hint: fixed at bottom of splash panel, hidden on other panels --}}
+{{#if hasFeatured}}
+<a href="#hp-panel-1" class="splash-scroll-hint">
+  <span>Featured Galleries</span>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+    <path d="M12 5v14M5 12l7 7 7-7"/>
+  </svg>
+</a>
+{{/if}}
+
+{{!-- Pass splash URLs to JS via data attribute --}}
+<div id="splash-url-data" data-urls="{{splashUrlsJson}}" data-all-urls="{{splashAllJson}}" style="display:none"></div>
+
+{{!-- Preload drift images 9-25 so they're ready before cards need them --}}
+{{#if hasDrift}}
+<div id="drift-preload" style="display:none" aria-hidden="true">
+  {{#each driftPreloadUrls}}
+    <img src="{{this}}" alt="" fetchpriority="low">
+  {{/each}}
+</div>
+{{/if}}
+
+{{!-- Fixed scroll counter --}}
+<div class="hp-counter" id="hp-counter" aria-live="polite">
+  <span id="hp-counter-current">1</span>
+  <span class="hp-counter-sep">of</span>
+  <span id="hp-counter-total">1</span>
+</div>

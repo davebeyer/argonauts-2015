@@ -1,0 +1,56 @@
+<div class="admin-dashboard">
+  <div class="admin-header">
+    <h1>Admin Dashboard</h1>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <a href="/" class="btn-secondary">View Site</a>
+      <a href="/admin/logout" class="btn-secondary" style="border-color:rgba(255,255,255,0.25);">Logout</a>
+    </div>
+  </div>
+
+  {{!-- ── Library stats ───────────────────────────────────────────────────── --}}
+  <div class="admin-stats-row">
+    <div class="admin-stat">
+      <span class="admin-stat-value">{{dbPhotoCount}}</span>
+      <span class="admin-stat-label">Photos indexed</span>
+    </div>
+    <div class="admin-stat">
+      <span class="admin-stat-value">{{dbVideoCount}}</span>
+      <span class="admin-stat-label">Videos indexed</span>
+    </div>
+    <div class="admin-stat">
+      <span class="admin-stat-value">{{galleryCount}}</span>
+      <span class="admin-stat-label">Curated galleries</span>
+    </div>
+    <div class="admin-stat admin-stat-scan">
+      <span class="admin-stat-value admin-stat-scan-time">{{lastScannedDisplay}}</span>
+      <span class="admin-stat-label">Last EXIF scan</span>
+    </div>
+  </div>
+
+  {{!-- ── Nav cards ──────────────────────────────────────────────────────── --}}
+  <div class="admin-cards">
+    <a href="/admin/homepage" class="admin-card">
+      <div class="admin-card-icon">🏠</div>
+      <h2>Home Page</h2>
+      <p>Splash, drift &amp; featured galleries</p>
+    </a>
+    <a href="/admin/galleries" class="admin-card">
+      <div class="admin-card-icon">🖼</div>
+      <h2>Galleries</h2>
+      <p>Manage curated gallery criteria &amp; ordering</p>
+    </a>
+    <a href="/admin/exif" class="admin-card">
+      <div class="admin-card-icon">🔍</div>
+      <h2>EXIF Database</h2>
+      <p>Scan &amp; keyword browser</p>
+    </a>
+    <a href="/admin/site" class="admin-card">
+      <div class="admin-card-icon">⚙️</div>
+      <h2>Site Settings</h2>
+      <p>Name, logo, copyright &amp; about page</p>
+    </a>
+  </div>
+  <p class="admin-hint" style="margin-top:24px;">
+    To manage a library folder's settings, cover photo, or photo order — browse to that folder and click <strong>Manage Gallery</strong>.
+  </p>
+</div>

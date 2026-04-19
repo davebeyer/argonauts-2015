@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  {{#if faviconUrl}}<link rel="icon" href="{{faviconUrl}}">{{else}}<link rel="icon" type="image/svg+xml" href="/favicon.svg">{{/if}}
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Montserrat:wght@200;300;400;500&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body {{#if splashPage}}class="hp-on-splash"{{/if}}>
+  {{> header}}
+  <main>
+    {{{body}}}
+  </main>
+  {{> footer}}
+  {{#if isAdmin}}
+  <a href="/admin/logout" class="signin-ghost signout-ghost" aria-label="Sign out" data-tooltip="Logout">
+    {{!-- Door with arrow exiting --}}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+      <polyline points="16 17 21 12 16 7"/>
+      <line x1="21" y1="12" x2="9" y2="12"/>
+    </svg>
+  </a>
+  {{else}}
+  <a href="/admin/login" class="signin-ghost" aria-label="Admin sign in" data-tooltip="Login">
+    {{!-- Person/user silhouette --}}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="4"/>
+      <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+    </svg>
+  </a>
+  {{/if}}
+  <script type="module" src="/js/main.js"></script>
+  {{#if splashPage}}
+  <script type="module" src="/js/splash.js"></script>
+  {{/if}}
+</body>
+</html>

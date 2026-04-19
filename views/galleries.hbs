@@ -1,0 +1,32 @@
+<div class="page-hero">
+  <h1>Library</h1>
+  <p>Browse the original folder structure</p>
+  {{#if isAdmin}}
+  <a href="/admin/library/_root" class="btn-admin-manage" style="margin-top:16px;">Manage Folder</a>
+  {{/if}}
+</div>
+<section class="galleries-page">
+  {{#if galleries.length}}
+    <div class="gallery-grid gallery-grid-large">
+      {{#each galleries}}
+        <a href="/library/{{slug}}" class="gallery-card">
+          <div class="gallery-card-img">
+            {{#if coverPhoto}}
+              <img src="{{coverPhoto}}" alt="{{title}}" loading="lazy">
+            {{else}}
+              <div class="gallery-card-placeholder"></div>
+            {{/if}}
+            {{#if password}}<span class="gallery-lock">&#128274;</span>{{/if}}
+          </div>
+          <div class="gallery-card-info">
+            <h3>{{title}}</h3>
+            {{#if description}}<p>{{description}}</p>{{/if}}
+            <span class="photo-count">{{photoCount}} photos</span>
+          </div>
+        </a>
+      {{/each}}
+    </div>
+  {{else}}
+    <div class="empty-state"><p>No galleries available yet. Check back soon.</p></div>
+  {{/if}}
+</section>

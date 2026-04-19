@@ -1,0 +1,45 @@
+{{!--
+  Admin order card partial — used in gallery-edit.hbs and gallery-order.hbs
+  Context variables expected:
+    filename, localPath, type, posterUrl, url, title
+    ../coverPhoto, ../slug (optional — omit for gallery-order page)
+  Hash params: arrowClass, arrowTitle, arrowPoints
+--}}
+<div class="admin-photo-item order-item {{#if (eq filename ../coverPhoto)}}is-cover{{/if}}{{#if (eq localPath ../coverPhoto)}}is-cover{{/if}}"
+     data-filename="{{filename}}" data-localpath="{{localPath}}">
+  <div class="admin-photo-cover-badge">Cover</div>
+  {{#if (eq type "video")}}
+    {{#if posterUrl}}
+      <div style="position:relative;">
+        <img src="{{posterUrl}}" alt="{{title}}" style="width:100%;display:block;">
+        <div class="video-play-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.25);">
+          <svg viewBox="0 0 24 24" fill="white" width="24" height="24"><polygon points="5 3 19 12 5 21"/></svg>
+        </div>
+      </div>
+    {{else}}
+      <div class="admin-video-placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28"><polygon points="5 3 19 12 5 21"/></svg>
+        <span>Video</span>
+      </div>
+    {{/if}}
+  {{else}}
+    <img src="{{url}}" alt="{{title}}">
+  {{/if}}
+  <div class="admin-photo-controls">
+    <div class="admin-photo-controls-row">
+      {{#if ../slug}}
+      <form method="POST" action="/admin/library/{{../slug}}/cover" class="cover-form">
+        <input type="hidden" name="filename" value="{{filename}}">
+        <button type="submit" class="btn-secondary-sm">
+          {{#if (eq filename ../coverPhoto)}}✓ Cover{{else}}Set Cover{{/if}}
+        </button>
+      </form>
+      {{/if}}
+      <button type="button" class="{{arrowClass}}" title="{{arrowTitle}}" aria-label="{{arrowTitle}}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+          <polyline points="{{arrowPoints}}"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>

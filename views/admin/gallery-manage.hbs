@@ -1,0 +1,405 @@
+<div class="admin-section">
+  <div class="admin-header">
+    <div>
+      <a href="/admin" class="admin-breadcrumb">Admin</a>
+      <h1>Manage Galleries</h1>
+    </div>
+    <a href="/gallery" class="btn-secondary" target="_blank">View Galleries</a>
+  </div>
+  <p class="admin-hint">
+    Drag galleries within a section to reorder them. Use the <strong>Section</strong> dropdown on each gallery to move it between sections. Click a gallery title to manage its settings, photos, and cover image.
+  </p>
+
+  {{!-- ── Sections panel ────────────────────────────────────────────────── --}}
+  <div class="admin-card-panel" id="sections-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <h2 style="margin:0;">Sections</h2>
+      <button type="button" id="add-section" class="btn-secondary">+ Add Section</button>
+    </div>
+    <p class="admin-hint" style="margin-top:0;">Sections group galleries on the listing page. If no sections are defined, galleries appear as a flat list.</p>
+    <div id="sections-list"></div>
+  </div>
+
+  {{!-- ── Gallery board ────────────────────────────────────────────────── --}}
+  <div id="gallery-board"></div>
+
+  <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+    <button type="button" id="add-gallery" class="btn-secondary">+ Add Gallery</button>
+    <button type="button" id="save-all" class="btn-primary">Save All</button>
+    <span id="save-status" style="font-size:0.8rem;color:var(--mid);"></span>
+  </div>
+</div>
+
+<script id="sections-data"     type="application/json">{{{sectionsJson}}}</script>
+<script id="galleries-data"    type="application/json">{{{galleriesJson}}}</script>
+
+<script>
+(function () {
+  // ── State ───────────────────────────────────────────────────────────────
+  let sections  = [];
+  let galleries = [];
+  let newGalCounter = 0;
+  let newSecCounter = 0;
+  try { sections  = JSON.parse(document.getElementById('sections-data').textContent);  } catch(_) {}
+  try { galleries = JSON.parse(document.getElementById('galleries-data').textContent); } catch(_) {}
+  // ── Section dropdown options ────────────────────────────────────────────
+  function sectionOptions(currentSecId) {
+    const opts = sections.map(s =>
+      `<option value="${s.id}" ${s.id === currentSecId ? 'selected' : ''}>${s.title || 'Untitled'}</option>`
+    );
+    opts.push(`<option value="" ${!currentSecId ? 'selected' : ''}>— No section —</option>`);
+    return opts.join('');
+  }
+
+  // ── Gallery card HTML (compact row) ─────────────────────────────────────
+  function makeGalleryCard(g) {
+    const id      = g.id || ('new-' + (++newGalCounter));
+    const secId   = g.sectionId || '';
+    const isNew   = !g.id;
+    const hasSec  = sections.length > 0;
+    const editLink = isNew ? '' : `<a href="/admin/gallery/${id}" class="btn-secondary-sm" style="text-decoration:none;" onclick="event.stopPropagation()">Manage</a>`;
+    return `<div class="featured-entry gm-gallery-row" data-id="${id}" data-section="${secId}" draggable="true">
+      <span class="featured-drag-handle" title="Drag to reorder">⠿</span>
+      <span class="featured-entry-title gm-gallery-row-title">${(g.title||'<em>Untitled</em>').replace(/</g,'&lt;')}</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        ${g.isFeatured ? '<span class="badge-featured">Home page</span>' : ''}
+        ${hasSec ? `<select class="fe-section gm-section-select" onchange="moveGalleryToSection(this)" onclick="event.stopPropagation()">
+            ${sectionOptions(secId)}
+          </select>` : ''}
+        ${editLink}
+        <button type="button" class="btn-danger-sm featured-delete" onclick="event.stopPropagation()">Remove</button>
+      </div>
+    </div>`;
+  }
+
+  // ── Move gallery to a different section via dropdown ────────────────────
+  window.moveGalleryToSection = function(select) {
+    const card    = select.closest('.featured-entry');
+    const newSecId = select.value;
+    const destList = document.querySelector(`.gm-gallery-list[data-sec-id="${newSecId}"]`)
+                  || document.querySelector('.gm-gallery-list[data-sec-id=""]');
+    if (destList && card.parentElement !== destList) {
+      card.dataset.section = newSecId;
+      destList.appendChild(card);
+    }
+  };
+
+  // ── Render sections list (editor) ───────────────────────────────────────
+  function renderSectionsList() {
+    const el = document.getElementById('sections-list');
+    if (!sections.length) {
+      el.innerHTML = '<p class="admin-hint" style="margin:0 0 4px;">No sections defined — galleries will be shown as a flat list.</p>';
+      return;
+    }
+    el.innerHTML = sections.map(s => `
+      <div class="gm-sec-row" data-sec-id="${s.id}" draggable="true">
+        <span class="gm-sec-handle" title="Drag to reorder">⠿</span>
+        <div class="gm-sec-fields">
+          <input type="text" class="gm-sec-title" value="${(s.title||'').replace(/"/g,'&quot;')}"
+            placeholder="Section title"
+            oninput="updateSectionTitle('${s.id}',this.value)">
+          <input type="text" class="gm-sec-desc" value="${(s.description||'').replace(/"/g,'&quot;')}"
+            placeholder="Optional description">
+        </div>
+        <button type="button" class="btn-danger-sm gm-sec-delete" onclick="deleteSection('${s.id}')">Remove</button>
+      </div>`).join('');
+
+    // Wire up drag-and-drop for section rows
+    el.querySelectorAll('.gm-sec-row').forEach(row => {
+      row.addEventListener('dragstart', function(e) {
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      row.addEventListener('dragend', function() {
+        this.classList.remove('dragging');
+        el.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+        el.classList.remove('drag-over');
+        // Sync sections array to new DOM order
+        sections = [...el.querySelectorAll('.gm-sec-row')].map(r => {
+          const secId = r.dataset.secId;
+          return sections.find(s => s.id === secId) || { id: secId, title: '', description: '' };
+        });
+        // Reorder board columns to match
+        const board = document.getElementById('gallery-board');
+        const unsec = board.querySelector('.gm-section-col-other');
+        sections.forEach(s => {
+          const col = board.querySelector(`.gm-section-col[data-sec-id="${s.id}"]`);
+          if (col) board.insertBefore(col, unsec || null);
+        });
+      });
+    });
+
+    el.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      const dragging = el.querySelector('.gm-sec-row.dragging');
+      if (!dragging) return;
+      const after = [...el.querySelectorAll('.gm-sec-row:not(.dragging)')].reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = e.clientY - box.top - box.height / 2;
+        if (offset < 0 && offset > (closest.offset ?? -Infinity)) return { offset, element: child };
+        return closest;
+      }, {}).element;
+      el.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+      const ind = document.createElement('div');
+      ind.className = 'drag-indicator';
+      if (after) el.insertBefore(ind, after); else el.appendChild(ind);
+      if (after) el.insertBefore(dragging, after); else el.appendChild(dragging);
+    });
+
+    el.addEventListener('dragleave', function(e) {
+      if (!el.contains(e.relatedTarget)) el.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+    });
+    el.addEventListener('drop', function(e) {
+      e.preventDefault();
+      el.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+    });
+  }
+
+  // ── Render board (full-width vertical sections) ─────────────────────────
+  function renderBoard() {
+    const board = document.getElementById('gallery-board');
+    board.innerHTML = '';
+
+    const colHtml = (secId, title) => `
+      <div class="gm-section-col${secId===null?' gm-section-col-flat':secId===''?' gm-section-col-other':''}" data-sec-id="${secId===null?'':secId}">
+        ${secId !== null ? `<div class="gm-section-col-header"><span class="gm-section-col-title">${title}</span></div>` : ''}
+        <div class="gm-gallery-list" data-sec-id="${secId===null?'':secId}"></div>
+      </div>`;
+
+    if (sections.length > 0) {
+      sections.forEach(s => board.insertAdjacentHTML('beforeend', colHtml(s.id, s.title || 'Untitled')));
+      board.insertAdjacentHTML('beforeend', colHtml('', 'Unsectioned'));
+    } else {
+      board.insertAdjacentHTML('beforeend', colHtml(null, ''));
+    }
+
+    // Place galleries into their lists
+    galleries.forEach(g => {
+      const secId = g.sectionId || '';
+      const list  = board.querySelector(`.gm-gallery-list[data-sec-id="${secId}"]`)
+                 || board.querySelector('.gm-gallery-list[data-sec-id=""]');
+      if (list) {
+        list.insertAdjacentHTML('beforeend', makeGalleryCard(g));
+      }
+    });
+
+    initDragDrop();
+
+    board.addEventListener('click', e => {
+      if (e.target.closest('.featured-delete')) {
+        if (confirm('Remove this gallery?')) e.target.closest('.featured-entry').remove();
+      }
+    });
+  }
+
+  // ── Drag and drop (within-section only) ────────────────────────────────
+  function initDragDrop() {
+    document.querySelectorAll('.featured-entry').forEach(attachDrag);
+    document.querySelectorAll('.gm-gallery-list').forEach(attachList);
+  }
+
+  function attachDrag(card) {
+    card.setAttribute('draggable', 'true');
+    card.addEventListener('dragstart', function(e) {
+      this.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', this.dataset.id);
+    });
+    card.addEventListener('dragend', function() {
+      this.classList.remove('dragging');
+      document.querySelectorAll('.gm-gallery-list').forEach(l => l.classList.remove('drag-over'));
+      document.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+    });
+  }
+
+  function attachList(list) {
+    list.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      this.classList.add('drag-over');
+      const after = getDragAfter(this, e.clientY);
+      document.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+      const ind = document.createElement('div');
+      ind.className = 'drag-indicator';
+      if (after) this.insertBefore(ind, after); else this.appendChild(ind);
+    });
+    list.addEventListener('dragleave', function(e) {
+      if (!this.contains(e.relatedTarget)) {
+        this.classList.remove('drag-over');
+        document.querySelectorAll('.drag-indicator').forEach(i => i.remove());
+      }
+    });
+    list.addEventListener('drop', function(e) {
+      e.preventDefault();
+      this.classList.remove('drag-over');
+      const dragging = document.querySelector('.featured-entry.dragging');
+      const indicator = document.querySelector('.drag-indicator');
+      const after = getDragAfter(this, e.clientY);
+      if (indicator) indicator.remove();
+      if (dragging) {
+        if (after) this.insertBefore(dragging, after); else this.appendChild(dragging);
+        // Update section tracking on the card
+        const newSecId = this.dataset.secId || '';
+        dragging.dataset.section = newSecId;
+        // Sync the section dropdown if present
+        const sel = dragging.querySelector('.fe-section');
+        if (sel) sel.value = newSecId;
+      }
+    });
+  }
+
+  function getDragAfter(container, y) {
+    return [...container.querySelectorAll('.featured-entry:not(.dragging)')].reduce((closest, child) => {
+      const box = child.getBoundingClientRect();
+      const offset = y - box.top - box.height / 2;
+      if (offset < 0 && offset > (closest.offset ?? -Infinity)) return { offset, element: child };
+      return closest;
+    }, {}).element;
+  }
+
+  // ── Section CRUD ─────────────────────────────────────────────────────────
+  window.updateSectionTitle = function(secId, val) {
+    const col = document.querySelector(`.gm-section-col[data-sec-id="${secId}"] .gm-section-col-title`);
+    if (col) col.textContent = val || 'Untitled';
+    // Update dropdowns in gallery cards
+    document.querySelectorAll(`.fe-section option[value="${secId}"]`).forEach(o => o.textContent = val || 'Untitled');
+  };
+
+  window.deleteSection = function(secId) {
+    if (!confirm('Remove this section? Galleries in it will move to Unsectioned.')) return;
+    sections = sections.filter(s => s.id !== secId);
+    // Move cards from deleted section to unsectioned
+    const srcList  = document.querySelector(`.gm-gallery-list[data-sec-id="${secId}"]`);
+    const destList = document.querySelector('.gm-gallery-list[data-sec-id=""]');
+    if (srcList && destList) {
+      [...srcList.querySelectorAll('.featured-entry')].forEach(card => {
+        card.dataset.section = '';
+        // Update section dropdown
+        const sel = card.querySelector('.fe-section');
+        if (sel) sel.value = '';
+        // Remove deleted section option
+        card.querySelectorAll(`.fe-section option[value="${secId}"]`).forEach(o => o.remove());
+        destList.appendChild(card);
+      });
+    }
+    document.querySelector(`.gm-section-col[data-sec-id="${secId}"]`)?.remove();
+    renderSectionsList();
+  };
+
+  document.getElementById('add-section').addEventListener('click', () => {
+    const id = 'new-sec-' + (++newSecCounter);
+    sections.push({ id, title: '', description: '' });
+    renderSectionsList();
+    // Add a new column to the board
+    const board = document.getElementById('gallery-board');
+    const unsec = board.querySelector('.gm-section-col-other');
+    const colDiv = document.createElement('div');
+    colDiv.className = 'gm-section-col';
+    colDiv.dataset.secId = id;
+    colDiv.innerHTML = `<div class="gm-section-col-header"><span class="gm-section-col-title">Untitled</span></div>
+      <div class="gm-gallery-list" data-sec-id="${id}"></div>`;
+    attachList(colDiv.querySelector('.gm-gallery-list'));
+    if (unsec) board.insertBefore(colDiv, unsec); else board.appendChild(colDiv);
+    // Add option to all section dropdowns
+    document.querySelectorAll('.fe-section').forEach(sel => {
+      const noSec = sel.querySelector('option[value=""]');
+      const opt = document.createElement('option');
+      opt.value = id; opt.textContent = 'Untitled';
+      if (noSec) sel.insertBefore(opt, noSec); else sel.appendChild(opt);
+    });
+    // Focus the new title input
+    const row = document.querySelector(`.gm-sec-row[data-sec-id="${id}"] .gm-sec-title`);
+    if (row) row.focus();
+  });
+
+  // ── Add gallery ──────────────────────────────────────────────────────────
+  document.getElementById('add-gallery').addEventListener('click', () => {
+    const destList = document.querySelector('.gm-gallery-list[data-sec-id=""]')
+                  || document.querySelector('.gm-gallery-list');
+    if (!destList) return;
+    const g = { title: '', description: '', audioFile: '', minRating: 0,
+                keywords: [], side: 'auto', isFeatured: true, sectionId: destList.dataset.secId || '' };
+    destList.insertAdjacentHTML('beforeend', makeGalleryCard(g));
+    const card = destList.querySelector('.featured-entry:last-child');
+    attachDrag(card);
+    card.open = true;
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  // ── Save ─────────────────────────────────────────────────────────────────
+  document.getElementById('save-all').addEventListener('click', async () => {
+    const saveBtn    = document.getElementById('save-all');
+    const saveStatus = document.getElementById('save-status');
+
+    // Collect and validate sections
+    const rawSections = [...document.querySelectorAll('.gm-sec-row')].map(row => ({
+      id:          row.dataset.secId,
+      title:       row.querySelector('.gm-sec-title').value.trim(),
+      description: row.querySelector('.gm-sec-desc').value.trim(),
+    }));
+    const invalid = rawSections.find(s => !s.title);
+    if (invalid) {
+      saveStatus.textContent = 'Error: all sections must have a title.';
+      saveStatus.style.color = 'var(--danger)';
+      document.querySelector(`.gm-sec-row[data-sec-id="${invalid.id}"] .gm-sec-title`)?.focus();
+      return;
+    }
+    saveStatus.style.color = 'var(--mid)';
+
+    // Remap any temporary new-sec-N IDs to stable sec-<timestamp> IDs
+    const ts = Date.now();
+    const idRemap = new Map();
+    const currentSections = rawSections.map((s, i) => {
+      if (/^new-sec-/.test(s.id)) {
+        const stableId = `sec-${ts}-${i}`;
+        idRemap.set(s.id, stableId);
+        return { ...s, id: stableId };
+      }
+      return s;
+    });
+
+    // Update gallery card data-section attributes to use stable IDs
+    if (idRemap.size > 0) {
+      document.querySelectorAll('.featured-entry').forEach(el => {
+        const sec = el.dataset.section;
+        if (sec && idRemap.has(sec)) el.dataset.section = idRemap.get(sec);
+      });
+      // Update section dropdown options too
+      document.querySelectorAll('.fe-section option').forEach(opt => {
+        if (idRemap.has(opt.value)) opt.value = idRemap.get(opt.value);
+      });
+    }
+
+    const entries = [...document.querySelectorAll('.featured-entry')].map(el => ({
+        id:        el.dataset.id,
+        sectionId: el.dataset.section || undefined,
+    }));
+
+    saveBtn.textContent = 'Saving…';
+    try {
+      const r = await fetch('/admin/homepage/featured', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries, sections: currentSections.filter(s => s.title) }),
+      });
+      if (r.ok) {
+        saveBtn.textContent = '✓ Saved';
+        saveStatus.textContent = `${entries.length} galleries, ${currentSections.length} sections saved`;
+        setTimeout(() => { window.location.href = window.location.pathname; }, 900);
+      } else throw new Error('Save failed');
+    } catch(_) {
+      saveBtn.textContent = 'Save All';
+      saveStatus.textContent = 'Error saving — please try again';
+    }
+  });
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  renderSectionsList();
+  renderBoard();
+
+  const hash = window.location.hash.replace('#gallery-', '');
+  if (hash) {
+    const el = document.querySelector(`.featured-entry[data-id="${hash}"]`);
+    if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+})();
+</script>

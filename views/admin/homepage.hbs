@@ -1,0 +1,76 @@
+<div class="admin-section">
+  <div class="admin-header">
+    <div>
+      <a href="/admin" class="admin-breadcrumb">Admin</a>
+      <h1>Homepage Configuration</h1>
+    </div>
+    <a href="/" class="btn-secondary" target="_blank">View Home Page</a>
+  </div>
+  <p class="admin-hint">
+    Each section selects photos from the EXIF database by rating and/or keywords.
+    Photos are shuffled randomly on each page load.
+    Title and caption come from EXIF metadata — not editable here.
+  </p>
+
+  {{!-- ── Splash Background ─────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Splash Background Photos</h2>
+    <p class="admin-hint">These photos crossfade in the background behind the site name on the first panel.</p>
+    <form method="POST" action="/admin/homepage/splash" class="settings-form">
+      <div class="form-group">
+        <label>Minimum rating (0 = any)</label>
+        <select name="minRating" class="exif-folder-select" style="min-width:120px;">
+          {{#each ratingOptions}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Keywords <small>(any of these — leave empty for all)</small></label>
+        <div class="keyword-picker" data-name="keywords" data-selected="{{splashKeywordsJson}}">
+          <input type="text" class="kw-search" placeholder="Search keywords…" autocomplete="off">
+          <div class="kw-selected"></div>
+          <div class="kw-dropdown"></div>
+        </div>
+        <input type="hidden" name="keywords" class="kw-hidden">
+      </div>
+      <p class="admin-hint kw-count">Matching photos: <span class="kw-match-count">…</span></p>
+      <button type="submit" class="btn-primary">Save Splash Config</button>
+    </form>
+  </div>
+
+  {{!-- ── Drift Photos ─────────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Drifting Photos</h2>
+    <p class="admin-hint">These photos float across the splash screen.</p>
+    <form method="POST" action="/admin/homepage/drift" class="settings-form">
+      <div class="form-group">
+        <label>Minimum rating (0 = any)</label>
+        <select name="minRating" class="exif-folder-select" style="min-width:120px;">
+          {{#each ratingOptions}}
+            <option value="{{value}}" {{#if (eq value ../driftMinRating)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Keywords <small>(any of these — leave empty for all)</small></label>
+        <div class="keyword-picker" data-name="keywords" data-selected="{{driftKeywordsJson}}">
+          <input type="text" class="kw-search" placeholder="Search keywords…" autocomplete="off">
+          <div class="kw-selected"></div>
+          <div class="kw-dropdown"></div>
+        </div>
+        <input type="hidden" name="keywords" class="kw-hidden">
+      </div>
+      <button type="submit" class="btn-primary">Save Drift Config</button>
+    </form>
+  </div>
+
+  {{!-- ── Galleries ───────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Galleries</h2>
+    <p class="admin-hint">Configure the curated galleries that appear on the Galleries page and optionally on the home page.</p>
+    <a href="/admin/galleries" class="btn-primary" style="display:inline-block;margin-top:8px;">Manage Galleries</a>
+  </div>
+</div>
+
+<script id="all-keywords-data" type="application/json">[]</script>

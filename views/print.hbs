@@ -1,0 +1,36 @@
+<div class="print-page">
+  <div class="print-hero">
+    {{#if photo}}
+      <div class="print-photo-wrap">
+        <img src="{{photo.url}}" alt="{{photo.title}}" class="print-photo">
+      </div>
+    {{/if}}
+    <div class="print-details">
+      <p class="print-breadcrumb"><a href="javascript:history.back()">← Back to gallery</a></p>
+      <h1 class="print-title">{{#if photo.title}}{{photo.title}}{{else}}Order a Print{{/if}}</h1>
+      {{#if photo.caption}}<p class="print-caption">{{photo.caption}}</p>{{/if}}
+
+      <div class="print-coming-soon">
+        <div class="print-coming-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="48" height="48">
+            <polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>
+          </svg>
+        </div>
+        <h2>Prints Coming Soon</h2>
+        <p>
+          Fine art prints of this photograph will be available to order shortly.
+          Prints are produced by a professional lab on archival-quality paper and
+          shipped directly to you.
+        </p>
+        <p>
+          To be notified when ordering is available, or to enquire about a specific
+          size or format now, please <a href="/contact">get in touch</a>.
+        </p>
+      </div>
+
+      {{#if photo.dimensions}}
+        <p class="print-meta">Original dimensions: {{photo.dimensions}}</p>
+      {{/if}}
+    </div>
+  </div>
+</div>

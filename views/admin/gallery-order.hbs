@@ -1,0 +1,56 @@
+<div class="admin-section">
+<input type="hidden" id="gallery-order-id" value="{{gallery.id}}">
+  <div class="admin-header">
+    <div>
+      <a href="/admin" class="admin-breadcrumb">Admin</a> /
+      <a href="/admin/galleries" class="admin-breadcrumb">Galleries</a>
+      <h1>Photo Order: {{gallery.title}}</h1>
+    </div>
+    <a href="/gallery?id={{gallery.id}}" class="btn-secondary" target="_blank">View Gallery</a>
+  </div>
+
+  <div class="admin-card-panel">
+    <p class="admin-hint">
+      Drag photos from the <strong>Default Order</strong> section up into <strong>Custom Order</strong> to pin them. Drag within Custom Order to rearrange. Drag back down to remove from custom order. Changes save automatically.
+    </p>
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+      <button type="button" id="sort-by-date-btn" class="btn-secondary">Clear Custom Order</button>
+      <a href="/admin/galleries#gallery-{{gallery.id}}" class="btn-secondary">← Back to Gallery Settings</a>
+    </div>
+
+    <div class="order-sections">
+      {{!-- TOP: manually pinned, in custom order --}}
+      <div class="order-section order-section-pinned" id="order-pinned">
+        <div class="order-section-header">
+          <span class="order-section-label">Custom Order</span>
+          <span class="order-section-count" id="pinned-count">{{pinned.length}} photos</span>
+        </div>
+        <div class="order-drop-hint" id="pinned-empty-hint" {{#if pinned.length}}style="display:none"{{/if}}>
+          Drag photos here to pin them at the top
+        </div>
+        <div class="admin-photo-grid order-grid" id="gallery-sortable-pinned">
+          {{#each pinned}}
+            {{> admin-order-card arrowClass="order-demote-btn" arrowTitle="Remove from custom order" arrowPoints="6 9 12 15 18 9"}}
+          {{/each}}
+        </div>
+      </div>
+
+      <div class="order-divider">
+        <span>↑ Custom Order &nbsp;|&nbsp; Default Order ↓</span>
+      </div>
+
+      {{!-- BOTTOM: date-sorted, not yet pinned --}}
+      <div class="order-section order-section-date" id="order-date">
+        <div class="order-section-header">
+          <span class="order-section-label">Default Order{{#if (eq defaultOrder "random")}} (random){{/if}}{{#if (eq defaultOrder "filename")}} (by filename){{/if}}{{#if (neq defaultOrder "filename")}}{{#if (neq defaultOrder "random")}} (by date){{/if}}{{/if}}</span>
+          <span class="order-section-count" id="date-count">{{dateOrdered.length}} photos</span>
+        </div>
+        <div class="admin-photo-grid order-grid" id="gallery-sortable-date">
+          {{#each dateOrdered}}
+            {{> admin-order-card arrowClass="order-promote-btn" arrowTitle="Add to custom order" arrowPoints="18 15 12 9 6 15"}}
+          {{/each}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

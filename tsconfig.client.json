@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "module": "es2015",
+    "lib": ["ES2017", "DOM"],
+    "outDir": "./public/js",
+    "rootDir": "./src/client",
+    "strict": true,
+    "noEmitOnError": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/client/**/*"]
+}

@@ -1,0 +1,201 @@
+<div class="gallery-page-header">
+  {{#if showBreadcrumb}}
+  <div class="gallery-breadcrumb">
+    <a href="/library">Library</a>
+    {{#each breadcrumbs}}
+      / {{#unless last}}<a href="{{href}}">{{label}}</a>{{else}}{{label}}{{/unless}}
+    {{/each}}
+  </div>
+  {{/if}}
+  <div class="gallery-page-title-row">
+    <h1>{{keywordLabel}}</h1>
+    {{#if isAdmin}}{{#if galleryId}}
+    <a href="/admin/gallery/{{galleryId}}" class="btn-admin-manage" style="align-self:center;">Manage Gallery</a>
+    {{/if}}{{/if}}
+  </div>
+  {{#if galleryDescription}}<div class="gallery-desc gallery-description-text">{{{galleryDescription}}}</div>{{/if}}
+  <p class="gallery-desc">{{total}} photos</p>
+  {{#if hasPhotos}}{{#unless isSlideshow}}
+  <div class="view-switcher">
+    <a href="{{slideshowUrl}}" class="view-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21"/></svg>
+      Slideshow
+    </a>
+  </div>
+  {{/unless}}{{/if}}
+</div>
+
+{{#if hasPhotos}}
+  {{#unless isSlideshow}}
+    <link rel="stylesheet" href="/vendor/glightbox/css/glightbox.min.css">
+    <section class="photo-strip">
+      {{#each photos}}
+        {{> photo-card}}
+      {{/each}}
+    </section>
+    <script src="/vendor/glightbox/js/glightbox.min.js"></script>
+    <script>
+      var lightbox = GLightbox({ selector: '.glightbox', touchNavigation: true, loop: true, autoplayVideos: true, descPosition: 'bottom' });
+
+      (function() {
+        var infoIcon  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="8.5"/><line x1="12" y1="11" x2="12" y2="16"/></svg>';
+        var printIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>';
+
+        function injectIcons(slideEl, triggerEl) {
+          var old = slideEl.querySelector('.glb-icon-row');
+          if (old) old.remove();
+
+          // Get URL from the trigger anchor (the original grid <a> element)
+          var url = triggerEl ? triggerEl.getAttribute('href') : null;
+          if (!url) return;
+
+          // Find matching exif button in grid to get print URL
+          var exifBtn = document.querySelector('.photo-exif-btn[data-url="' + CSS.escape(url) + '"]');
+
+          var printUrl = exifBtn ? (exifBtn.getAttribute('data-print-url') || '') : '';
+
+          var row = document.createElement('div');
+          row.className = 'glb-icon-row';
+
+          // Info button
+          var iBtn = document.createElement('button');
+          iBtn.className = 'glb-overlay-btn';
+          iBtn.setAttribute('type', 'button');
+          iBtn.setAttribute('aria-label', 'Photo info');
+          iBtn.innerHTML = infoIcon;
+          iBtn.onclick = function(e) {
+            e.stopPropagation();
+            var ext = url.split('.').pop().toLowerCase();
+            var isVid = ['mp4','mov','webm','ogg'].indexOf(ext) >= 0;
+            var titleEl = document.getElementById('exif-modal-title');
+            if (titleEl) titleEl.textContent = isVid ? 'Movie Info' : 'Photo Info';
+            if (exifBtn) {
+              exifBtn.click();
+            } else {
+              // No grid button found — open modal directly by URL
+              var openEvt = new CustomEvent('open-exif-modal', { detail: { url: url } });
+              document.dispatchEvent(openEvt);
+            }
+          };
+          row.appendChild(iBtn);
+
+          if (printUrl) {
+            var pBtn = document.createElement('a');
+            pBtn.className = 'glb-overlay-btn';
+            pBtn.setAttribute('aria-label', 'Order print');
+            pBtn.href = '/print?url=' + encodeURIComponent(url);
+            pBtn.innerHTML = printIcon;
+            row.appendChild(pBtn);
+          }
+
+          // Inject into .gdesc-inner
+          var target = slideEl.querySelector('.gdesc-inner') || slideEl.querySelector('.gslide-description');
+          if (target) {
+            target.appendChild(row);
+          }
+        }
+
+        // slide_after_load fires when first slide opens: data.slide is the DOM node, data.slideConfig.node is the trigger
+        lightbox.on('slide_after_load', function(data) {
+          var slideEl  = data.slide || data.slideNode;
+          var trigger  = data.trigger || (data.slideConfig && data.slideConfig.node);
+          if (slideEl) injectIcons(slideEl, trigger);
+        });
+
+        // slide_changed fires on navigation: data.current.slide is DOM, data.current.trigger is the anchor
+        lightbox.on('slide_changed', function(data) {
+          if (data && data.current) {
+            var slideEl = data.current.slide || data.current.slideNode;
+            var trigger = data.current.trigger;
+            if (slideEl) injectIcons(slideEl, trigger);
+          }
+        });
+      })();
+
+
+      
+
+
+      
+
+
+      
+
+    </script>
+    <div class="exif-modal" id="exif-modal" hidden>
+      <div class="exif-modal-backdrop" id="exif-backdrop"></div>
+      <div class="exif-modal-box">
+        <button class="exif-modal-close" id="exif-close">&times;</button>
+        <h3 class="exif-modal-title" id="exif-modal-title">Photo Info</h3>
+        <div class="exif-modal-body" id="exif-body"><div class="exif-loading">Loading…</div></div>
+      </div>
+    </div>
+    {{#if (gt totalPages 1)}}
+    <div class="pagination">
+      {{#if hasPrev}}<a href="{{paginationBase}}&page={{prevPage}}" class="page-btn">← Previous</a>{{/if}}
+      <span class="page-info">Page {{page}} of {{totalPages}} &nbsp;·&nbsp; {{total}} photos</span>
+      {{#if hasNext}}<a href="{{paginationBase}}&page={{nextPage}}" class="page-btn">Next →</a>{{/if}}
+    </div>
+    {{/if}}
+  {{/unless}}
+
+  {{#if isSlideshow}}
+    <div class="fullwin-slideshow" id="fws">
+      <div class="fws-layer" id="fws-a"></div>
+      <div class="fws-layer" id="fws-b"></div>
+      <video class="fws-video" id="fws-video" playsinline style="display:none"></video>
+      <div class="fws-video-progress" id="fws-video-progress" style="display:none"><div class="fws-video-progress-bar" id="fws-video-progress-bar"></div></div>
+      <div class="fws-caption" id="fws-caption"></div>
+      {{#if slideshowAudioUrl}}
+        <audio id="fws-audio" src="{{slideshowAudioUrl}}" loop preload="auto"></audio>
+      {{/if}}
+      <div class="fws-controls" id="fws-controls">
+        <div class="fws-top-right">
+          <button class="fws-btn fws-close" id="fws-close" aria-label="Exit slideshow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <button class="fws-btn fws-prev" id="fws-prev" aria-label="Previous">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="fws-middle">
+          <button class="fws-btn fws-playpause" id="fws-play" aria-label="Play/Pause">
+            <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+            <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <button class="fws-btn fws-caption-toggle" id="fws-caption-btn" aria-label="Toggle captions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 12h2m2 0h4"/></svg>
+          </button>
+          <button class="fws-btn fws-fs" id="fws-fs" aria-label="Fullscreen">
+            <svg id="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <svg id="icon-compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="display:none"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+          </button>
+          <div class="fws-counter"><span id="fws-cur">1</span>&thinsp;/&thinsp;<span id="fws-tot">{{slideTotal}}</span></div>
+          {{#if slideshowAudioUrl}}
+          <div class="fws-volume" id="fws-volume">
+            <button class="fws-btn fws-vol-btn" id="fws-vol-btn" aria-label="Mute/unmute audio">
+              <svg class="icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+              <svg class="icon-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="23" y1="9" x2="17" y2="15"/>
+                <line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+            </button>
+            <input type="range" class="fws-vol-slider" id="fws-vol-slider" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+          </div>
+          {{/if}}
+        </div>
+        <button class="fws-btn fws-next" id="fws-next" aria-label="Next">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <script id="fws-data" type="application/json">{{{slideshowJson}}}</script>
+    </div>
+  {{/if}}
+{{else}}
+  <div class="empty-state"><p>No photos found for this keyword.</p></div>
+{{/if}}
