@@ -118,7 +118,8 @@ data/
 |---|---|
 | `/admin` | Admin dashboard |
 | `/admin/homepage` | Homepage configuration (splash, drift, featured galleries) |
-| `/admin/exif` | EXIF database scan + browsers |
+| `/admin/database` | Database management — EXIF scan, upload `exif.db`/`galleries.json`, archives |
+| `/admin/data-explorer` | Browse indexed photos by rating or keyword |
 | `/admin/galleries` | Manage curated galleries — sections, ordering, section assignment |
 | `/admin/gallery/gal-xxx` | Manage individual curated gallery (settings, cover photo, photo order) |
 | `/admin/library/trips/venice` | Manage library folder (settings, cover, order) |

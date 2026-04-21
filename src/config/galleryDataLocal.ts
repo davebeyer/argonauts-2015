@@ -4,7 +4,7 @@
  */
 
 import fs from 'fs-extra';
-import { defaultFolderMode, FolderMode, resolveFolderMode, usingDrive, driveUrlForLocalPath } from './photoSource';
+import { defaultFolderMode, FolderMode, resolveFolderMode, usingDrive, driveUrlForLocalPath, photoRowToUrl } from './photoSource';
 import path from 'path';
 import { getPhotoCaption, computeGridSpan, getFolderPathsUnderPrefix, getPhotosByFolderPaths, getCoverPhotoFromDb } from './exifDb';
 import { logger } from './logger';
@@ -630,9 +630,10 @@ function dbRowToPhoto(row: any): Photo {
         (row.file_name || '').split('.').pop()?.toLowerCase() ? '.' + (row.file_name || '').split('.').pop()?.toLowerCase() : ''
     );
 
-    const url = driveFileId
-        ? `/drive-proxy/${encodeURIComponent(driveFileId)}`
-        : `/photos/galleries/${row.local_path}`;
+    // Use photoRowToUrl so that drive-mode fallbacks (missing drive_file_id)
+    // emit the informative WARN directing the photographer to re-scan with
+    // PHOTO_SOURCE=drive, rather than silently producing local-disk URLs.
+    const url = photoRowToUrl(row);
 
     let posterUrl: string | null = null;
     if (isVid && row.poster_url) {

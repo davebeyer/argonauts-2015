@@ -164,7 +164,7 @@ npm run scan:exif                               # scan everything
 npm run scan:exif:folder -- "2026/Venice"       # scan one folder
 ```
 
-Or trigger from `/admin/exif` in the browser.
+Or trigger from `/admin/database` in the browser.
 
 **Scanned formats:** `.jpg .jpeg .png .webp .avif .gif .mp4 .mov .webm .ogg`
 

@@ -12,7 +12,7 @@ This document captures significant design decisions, the problems they solved, a
 
 **How it works:** Every photo row in the DB has a `folder_path` column (`2026/paris/_web`). `SELECT DISTINCT folder_path FROM photos` gives the complete folder tree. Immediate child folders are extracted in JavaScript by finding the next path segment after the parent prefix. This query is fast even at 200,000 photos because of the `idx_photos_folder` index.
 
-**Implication:** The DB must be populated before Drive mode browsing works. EXIF scanning is done in local mode, then `data/exif.db` is copied to the server.
+**Implication:** The DB must be populated before Drive mode browsing works. EXIF scanning runs wherever `LOCAL_PHOTO_ROOT` is readable (see "EXIF scanning is gated on LOCAL_PHOTO_ROOT" below), then `data/exif.db` is copied or uploaded to the server.
 
 ---
 
@@ -26,13 +26,19 @@ This document captures significant design decisions, the problems they solved, a
 
 ---
 
-## EXIF scanning is blocked in Drive mode
+## EXIF scanning is gated on LOCAL_PHOTO_ROOT, not PHOTO_SOURCE
 
-**Decision:** `npm run scan:exif` exits with an error when `PHOTO_SOURCE=drive`. The admin UI shows an explanatory message instead of the scan button.
+**Decision:** `npm run scan:exif` and the admin-UI scan button are gated on whether `LOCAL_PHOTO_ROOT` resolves to a readable directory (`localRootReadable()` in `photoSource.ts`), independent of `PHOTO_SOURCE`. The Drive file-ID mapping step runs whenever Google Drive is configured (`driveConfigured()`), also independent of `PHOTO_SOURCE`.
 
-**Why:** EXIF scanning reads file metadata from local disk using exiftool. This is inherently a local operation that cannot be done on a cloud server with no photo directory. Allowing it in Drive mode would produce confusing partial results or errors.
+**Why:** An earlier design gated scanning on `PHOTO_SOURCE !== 'drive'`, which forced the photographer to flip their local server into local mode before every scan — even though the laptop had both the photos on disk *and* the Drive credentials. The mode flip added friction without preventing anything: scanning is only meaningful when the photos are on disk, which is exactly what `localRootReadable()` already tests for. Likewise, populating `drive_file_id` is useful whether the local machine happens to be in Drive mode or local mode — the resulting DB is valuable for any Drive-mode server.
 
-**Correct workflow:** Scan locally (in local mode), then copy `data/exif.db` to the server via `rsync` or similar. The DB contains Drive file IDs from the mapping step which runs automatically after the local scan when `PHOTO_SOURCE=drive`.
+**Correct workflow:**
+
+1. On a machine that has the photos on local disk (typically the photographer's laptop) and has Drive credentials configured, run `npm run scan:exif` — or use the admin UI. It does not matter what `PHOTO_SOURCE` is set to on that machine.
+2. The scan walks `LOCAL_PHOTO_ROOT` with exiftool; if Drive is also configured, it then walks `GOOGLE_DRIVE_ROOT_FOLDER_ID` and populates `drive_file_id` / `print_drive_file_id` / `poster_drive_file_id` on the rows it just wrote.
+3. Upload the resulting `data/exif.db` to the cloud server from the Import Database page (or copy it with `rsync` / `scp`).
+
+**Cloud server:** The scan is still effectively unavailable on a cloud server because there are no photos on disk, so `LOCAL_PHOTO_ROOT` cannot be made readable. The CLI exits with an error and the admin UI shows an explanatory panel pointing at Import Database.
 
 ---
 

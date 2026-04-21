@@ -18,6 +18,9 @@ The complete photographer's guide: Lightroom keywording and rating conventions, 
 ### [Installation](doc/Installation.md)
 Setting up the server: environment variables, Google Drive integration, EXIF scanning, and the database.
 
+### [Deployment](doc/Deployment.md)
+Step-by-step deployment to AWS EC2 (Amazon Linux 2023) with nginx, pm2, and Let's Encrypt — including running multiple Node sites on the same instance.
+
 ### [Administering](doc/Administering.md)
 The admin panel reference: homepage configuration, gallery management, EXIF scanning, the ratings and keyword browsers, per-folder settings, diagnostic API endpoints, log levels, and database management.
 

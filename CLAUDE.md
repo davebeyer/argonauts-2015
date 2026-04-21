@@ -15,7 +15,7 @@ npm run build        # compiles src/ → dist/ and src/client/ → public/js/
 npm start            # node dist/server.js
 npm run dev          # build + nodemon (watches dist/ only)
 
-npm run scan:exif                          # EXIF scan of LOCAL_PHOTO_ROOT (local mode only)
+npm run scan:exif                          # EXIF scan of LOCAL_PHOTO_ROOT (requires a readable LOCAL_PHOTO_ROOT; runs regardless of PHOTO_SOURCE)
 npm run scan:exif:folder -- "2026/Venice" # scan one subfolder
 npm run inspect -- "/path/to/file.jpg"    # print all metadata from a file
 ```
@@ -49,7 +49,7 @@ src/
     contact.ts, print.ts, sitemap.ts
   middleware/auth.ts
   scripts/
-    scanExif.ts              — EXIF scanner (blocked when PHOTO_SOURCE=drive)
+    scanExif.ts              — EXIF scanner (requires LOCAL_PHOTO_ROOT; populates drive_file_id when Drive is configured)
     inspectExif.ts
   client/
     main.ts                  — Slideshow, EXIF modal, homepage panels
@@ -80,11 +80,16 @@ public/css/style.css
 ### `PHOTO_SOURCE=drive`
 - Photos served via `/drive-proxy/:fileId` — streams from Google Drive API with range request support
 - Gallery browsing uses the EXIF DB entirely — **no filesystem access at all**
-- EXIF scanning is **blocked** (error in CLI and admin UI) — scan must be done in local mode then DB copied to server
 - Use this mode for cloud servers (AWS etc.) with no local photo directory
 - Also use on a local machine to test cloud server behaviour — behaviour is identical
 
 **Drive mode always uses the DB for browsing, never the filesystem, even when LOCAL_PHOTO_ROOT exists on disk.** This ensures local testing matches cloud deployment exactly.
+
+### EXIF scanning
+- Gated on `LOCAL_PHOTO_ROOT` resolving to a readable directory — **not** on `PHOTO_SOURCE`. A photographer running the server in Drive mode on their laptop can still run a local scan.
+- When Google Drive is configured (`GOOGLE_DRIVE_ROOT_FOLDER_ID` + readable service-account key), the scan also walks the Drive tree and populates `drive_file_id` / `print_drive_file_id` / `poster_drive_file_id`. The resulting `exif.db` is directly usable on a Drive-mode server.
+- On a cloud server with no local photos, scanning is blocked in both the CLI (`npm run scan:exif`) and the admin UI — upload `exif.db` from the Import Database page instead.
+- See `driveConfigured()` and `localRootReadable()` in `src/config/photoSource.ts`.
 
 ---
 

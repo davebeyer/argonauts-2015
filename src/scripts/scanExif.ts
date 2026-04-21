@@ -14,15 +14,20 @@ import fs from 'fs-extra';
 import path from 'path';
 import { exiftool, Tags } from 'exiftool-vendored';
 import { upsertPhoto, rebuildKeywordCounts, closeDb, getDb, ExifRecord, setDriveFileId, setPrintDriveFileId, setPosterDriveFileId } from '../config/exifDb';
+import { driveConfigured, localRootReadable } from '../config/photoSource';
 import { logger } from '../config/logger';
 
 const LOCAL_ROOT = process.env.LOCAL_PHOTO_ROOT || '';
 
-// Block scan in Drive mode
-if ((process.env.PHOTO_SOURCE || '').toLowerCase() === 'drive') {
-    console.error('ERROR: EXIF scanning is not supported in Drive mode (PHOTO_SOURCE=drive).');
-    console.error('Run the scan in local mode on a machine with LOCAL_PHOTO_ROOT set to your photos directory.');
-    console.error('Then copy data/exif.db to your server.');
+// The real precondition for scanning is "can we read photo files off the
+// local disk?" — not "what is PHOTO_SOURCE set to?". Keying the guard on
+// LOCAL_PHOTO_ROOT lets the photographer run scans from whichever mode they
+// happen to be in; the Drive mapping step below runs independently whenever
+// Google Drive credentials are configured (see driveConfigured()).
+if (!localRootReadable()) {
+    console.error('ERROR: EXIF scanning requires LOCAL_PHOTO_ROOT to point at a readable directory.');
+    console.error(`  LOCAL_PHOTO_ROOT=${LOCAL_ROOT || '(unset)'}`);
+    console.error('Set LOCAL_PHOTO_ROOT in .env to the root of your photo library and try again.');
     process.exit(1);
 }
 // Only scan browser-displayable formats — DNG, TIFF, HEIC cannot render in browsers
@@ -369,9 +374,15 @@ async function main(): Promise<void> {
 
 
     // ── Drive file ID mapping ─────────────────────────────────────────────────
-    // When PHOTO_SOURCE=drive, walk the Drive tree and store file IDs in the DB.
-    if ((process.env.PHOTO_SOURCE || '').toLowerCase() === 'drive') {
-        logger.info('Drive mode: mapping Drive file IDs...');
+    // Walk the Drive tree and populate drive_file_id / print_drive_file_id /
+    // poster_drive_file_id for every photo the scan touched. This runs whenever
+    // Google Drive is configured (root folder ID + service account key file),
+    // regardless of PHOTO_SOURCE — a local-mode scan on the photographer's
+    // laptop still produces a DB that will serve correctly on a Drive-mode
+    // server. Skipped only when Drive isn't configured at all (pure local
+    // deployments).
+    if (driveConfigured()) {
+        logger.info('Drive is configured: mapping Drive file IDs...');
         try {
             const { walkTree, rootFolderId } = await import('../config/drive');
             const rootId = rootFolderId();

@@ -4,11 +4,16 @@ node_modules/
 # Build output
 dist/
 public/js/
+public/vendor
 
 # Runtime data (site-specific, not to be committed)
 data/exif.db
+data/exif.db-wal
+data/exif.db-shm
 data/galleries.json
 data/sessions/
+data/archive/
+data/incoming/
 data/*.log
 
 # Google API credentials

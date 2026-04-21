@@ -12,6 +12,8 @@
 export type PhotoSource = 'local' | 'drive';
 
 import { logger } from './logger';
+import fs from 'fs-extra';
+import path from 'path';
 
 export function getPhotoSource(): PhotoSource {
     const val = (process.env.PHOTO_SOURCE || 'local').toLowerCase().trim();
@@ -20,6 +22,42 @@ export function getPhotoSource(): PhotoSource {
 
 export function usingDrive(): boolean {
     return getPhotoSource() === 'drive';
+}
+
+/**
+ * True if Google Drive is sufficiently configured to run the Drive mapping
+ * step of an EXIF scan — i.e. we have both a root folder ID and a readable
+ * service account key. This is independent of PHOTO_SOURCE: the photographer
+ * can be running in local mode but still benefit from populating drive_file_id
+ * rows so that the resulting exif.db will work on a Drive-mode server.
+ */
+export function driveConfigured(): boolean {
+    const rootId  = (process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID || '').trim();
+    if (!rootId) return false;
+    const keyFile = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE || './config/google-api-config.json';
+    try {
+        return fs.existsSync(path.resolve(keyFile));
+    } catch (_) {
+        return false;
+    }
+}
+
+/**
+ * True if the local filesystem can be scanned — LOCAL_PHOTO_ROOT is set to
+ * a path that exists and is a directory. Used to gate EXIF scanning in both
+ * the CLI script and the admin route; replaces the old PHOTO_SOURCE-based
+ * check, which was too strict (it blocked scans on the photographer's own
+ * machine when they happened to be testing in Drive mode).
+ */
+export function localRootReadable(): boolean {
+    const root = (process.env.LOCAL_PHOTO_ROOT || '').trim();
+    if (!root) return false;
+    try {
+        const abs = path.resolve(root);
+        return fs.existsSync(abs) && fs.statSync(abs).isDirectory();
+    } catch (_) {
+        return false;
+    }
 }
 
 /**

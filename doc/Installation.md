@@ -124,7 +124,7 @@ npm run scan:exif                               # scan entire LOCAL_PHOTO_ROOT
 npm run scan:exif:folder -- "2026/Venice"       # scan one subfolder
 ```
 
-Or trigger from `/admin/exif`. The database (`data/exif.db`) is a single SQLite file. It can be safely copied between server versions — schema migrations run automatically on startup. Delete it and rescan to start completely fresh.
+Or trigger from `/admin/database`. The database (`data/exif.db`) is a single SQLite file. It can be safely copied between server versions — schema migrations run automatically on startup. Delete it and rescan to start completely fresh.
 
 ### Drive mode scanning
 

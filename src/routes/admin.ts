@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { defaultFolderMode } from '../config/photoSource';
+import { defaultFolderMode, localRootReadable, usingDrive } from '../config/photoSource';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs-extra';
@@ -11,6 +11,12 @@ import {
 import { clearCuratedGalleryOrder, loadGalleries, loadHomepage, loadSections, saveCuratedGalleryCover, saveCuratedGalleryOrder, saveGalleries, saveHomepage, saveSections } from '../config/galleryDataLocal';
 import { getAllKeywords, countPhotosByCriteria, getLibraryStats, applyPhotoOrder, getPhotosByCriteria, travelCaptionForRow } from '../config/exifDb';
 import { photoRowToUrl } from '../config/photoSource';
+import {
+    IMPORT_PATHS,
+    importExifDb,
+    importGalleriesJson,
+    listArchives,
+} from '../config/adminImport';
 
 function mediaType(fileName: string): 'photo' | 'video' {
     const ext = (fileName || '').split('.').pop()?.toLowerCase() || '';
@@ -84,6 +90,36 @@ const uploadAudio = multer({
     }),
     fileFilter: audioFilter,
     limits: { fileSize: 50 * 1024 * 1024 },
+});
+
+// ── Database / gallery-config upload ──────────────────────────────────────────
+// Uploads are landed in data/incoming/ and validated before being swapped in.
+// The import pipeline itself lives in config/adminImport.ts.
+const uploadImport = multer({
+    storage: multer.diskStorage({
+        destination: (_req, _file, cb) => {
+            fs.ensureDirSync(IMPORT_PATHS.incomingDir);
+            cb(null, IMPORT_PATHS.incomingDir);
+        },
+        filename: (_req, file, cb) => {
+            // Name by form field so importExifDb / importGalleriesJson know
+            // what to do with each temp file. Fieldname is either `exifDb`
+            // or `galleriesJson` (see the two <input> elements in import.hbs).
+            const stamp = Date.now();
+            const ext = file.fieldname === 'exifDb' ? '.db' : '.json';
+            cb(null, `upload-${file.fieldname}-${stamp}${ext}`);
+        },
+    }),
+    fileFilter: (_req, file, cb) => {
+        if (file.fieldname === 'exifDb' || file.fieldname === 'galleriesJson') {
+            return cb(null, true);
+        }
+        cb(new Error(`Unexpected upload field: ${file.fieldname}`));
+    },
+    // 500 MB ceiling is comfortably above any realistic exif.db size and well
+    // under what Node/Express can stream without issue. Set explicitly so the
+    // default doesn't silently truncate on a large library.
+    limits: { fileSize: 500 * 1024 * 1024 },
 });
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -352,8 +388,138 @@ router.post('/galleries/:slug(*)/reorder', requireAdmin, (req: Request, res: Res
     res.json({ ok: true });
 });
 
-// ── EXIF scan ─────────────────────────────────────────────────────────────────
-router.get('/exif', requireAdmin, (_req: Request, res: Response) => {
+// ── Database management (scan + import + archives) ──────────────────────────
+// One page consolidates everything that gets data *into* this server's
+// data/exif.db and data/galleries.json: local EXIF scanning, uploading a
+// pre-built DB/config from another machine, and viewing the recent archives
+// (previous versions saved by the upload pipeline for rollback).
+//
+// The rating/keyword browsers that used to live on /admin/exif have moved
+// to /admin/data-explorer — they're about exploring data, not managing it.
+
+router.get('/database', requireAdmin, (_req: Request, res: Response) => {
+    // Library stats for the "Current state" panel + folder choices for scan.
+    const stats = getLibraryStats();
+
+    // File sizes for the disk copies of the live DB + galleries.json.
+    let dbSizeMb: number | null = null;
+    let galleriesSizeKb: number | null = null;
+    try {
+        if (fs.existsSync(IMPORT_PATHS.dbPath)) {
+            const st = fs.statSync(IMPORT_PATHS.dbPath);
+            dbSizeMb = Math.round((st.size / (1024 * 1024)) * 100) / 100;
+        }
+        if (fs.existsSync(IMPORT_PATHS.galleries)) {
+            const st = fs.statSync(IMPORT_PATHS.galleries);
+            galleriesSizeKb = Math.round((st.size / 1024) * 10) / 10;
+        }
+    } catch (_) { /* ignore */ }
+
+    res.render('admin/database', {
+        title:           `Database Management${siteSuffix()}`,
+        layout:          'admin',
+        adminJs:         true,
+        // Current state
+        photoCount:      stats.photoCount,
+        videoCount:      stats.videoCount,
+        lastScanned:     stats.lastScanned,
+        dbSizeMb,
+        galleriesSizeKb,
+        localRoot:       process.env.LOCAL_PHOTO_ROOT || '(LOCAL_PHOTO_ROOT not set)',
+        // Scan panel — canScan gates on LOCAL_PHOTO_ROOT readability; driveMode
+        // is used only to tailor the hint text (see database.hbs).
+        folderChoices:   getScanFolderChoices(),
+        canScan:         localRootReadable(),
+        driveMode:       usingDrive(),
+        // Archives panel
+        archives:        listArchives(),
+    });
+});
+
+router.post('/database/scan', requireAdmin, (req: Request, res: Response) => {
+    if (!localRootReadable()) {
+        req.flash(
+            'error',
+            'EXIF scanning requires LOCAL_PHOTO_ROOT to point at a readable directory. ' +
+            'Set LOCAL_PHOTO_ROOT in .env on a machine that has the photos on local disk, ' +
+            'run the scan there, then upload data/exif.db from Database Management.'
+        );
+        return res.redirect('/admin/database');
+    }
+    const { folder } = req.body as Record<string, string>;
+    const { spawn }  = require('child_process') as typeof import('child_process');
+    const args       = ['dist/scripts/scanExif.js'];
+    if (folder) args.push('--folder', folder);
+    const child = spawn('node', args, {
+        detached: false,
+        stdio:    ['ignore', 'ignore', 'ignore'],
+        cwd:      require('path').join(__dirname, '../..'),
+    });
+    child.on('close', (code: number | null) => {
+        const msg = `EXIF scan completed${folder ? ' for "' + folder + '"' : ' (full library)'} — exit code: ${code ?? 0}`;
+        logger.info(msg);
+        process.stdout.write('\n✓ ' + msg + '\n\n');
+    });
+    child.unref();
+    logger.info(`EXIF scan triggered via Admin UI — folder: ${folder || '(full library)'}`);
+    req.flash('success', `EXIF scan started${folder ? ' for "' + folder + '"' : ' (full library)'}. Progress is written to data/davesgaze.log.`);
+    res.redirect('/admin/database');
+});
+
+// multer's .fields() accepts both file inputs in a single request. Either
+// field is optional — we handle whichever combination the photographer sent.
+router.post('/database/import',
+    requireAdmin,
+    uploadImport.fields([
+        { name: 'exifDb',        maxCount: 1 },
+        { name: 'galleriesJson', maxCount: 1 },
+    ]),
+    (req: Request, res: Response) => {
+        const files = (req.files || {}) as Record<string, Express.Multer.File[] | undefined>;
+        const dbFile  = files['exifDb']?.[0];
+        const galFile = files['galleriesJson']?.[0];
+
+        if (!dbFile && !galFile) {
+            req.flash('error', 'No file selected. Choose at least one file to import.');
+            return res.redirect('/admin/database');
+        }
+
+        const messages: string[] = [];
+        let anyRejected = false;
+
+        // Process galleries.json first — it's fast and cheap to validate. If
+        // the DB import fails below, at least the photographer sees which
+        // step worked.
+        if (galFile) {
+            const outcome = importGalleriesJson(galFile.path);
+            messages.push(outcome.message);
+            if (!outcome.imported) anyRejected = true;
+        }
+        if (dbFile) {
+            const outcome = importExifDb(dbFile.path);
+            messages.push(outcome.message);
+            if (!outcome.imported) anyRejected = true;
+        }
+
+        const combined = messages.join(' ');
+        // An outright validation failure shows as error. A successful but
+        // "suspicious" import (e.g. a Drive-mode server importing a DB with
+        // zero drive_file_id mappings — see adminImport.ts) carries a
+        // "WARNING:" marker in the outcome message; surface those as error
+        // too so the red banner makes the problem impossible to miss.
+        if (anyRejected || /\bWARNING:/.test(combined)) {
+            req.flash('error', combined);
+        } else {
+            req.flash('success', combined);
+        }
+        res.redirect('/admin/database');
+    }
+);
+
+// ── Data Explorer (ratings + keyword browsers) ───────────────────────────────
+// Read-only exploration of the indexed library. Lives at its own URL because
+// it's about *looking at* existing data, not managing it.
+router.get('/data-explorer', requireAdmin, (_req: Request, res: Response) => {
     let keywords: any[] = [];
     let ratings: any[] = [];
     let totalPhotos = 0;
@@ -381,46 +547,23 @@ router.get('/exif', requireAdmin, (_req: Request, res: Response) => {
         });
     } catch (err: any) {
         const { logger: lg } = require('../config/logger');
-        lg.error('Admin exif page error: ' + err.message);
+        lg.error('Admin data-explorer page error: ' + err.message);
     }
-    res.render('admin/exif', {
-        title:         'EXIF Database | Admin',
+    res.render('admin/data-explorer', {
+        title:         `Data Explorer${siteSuffix()}`,
         layout:        'admin',
-        adminJs:       true,
+        adminJs:       false,
         keywords,
         ratings,
         totalPhotos,
-        folderChoices: getScanFolderChoices(),
-        localRoot:     process.env.LOCAL_PHOTO_ROOT || '(LOCAL_PHOTO_ROOT not set)',
-        driveMode:     (process.env.PHOTO_SOURCE || '').toLowerCase() === 'drive',
     });
 });
 
-router.post('/exif/scan', requireAdmin, (req: Request, res: Response) => {
-    const { usingDrive } = require('../config/photoSource');
-    if (usingDrive()) {
-        req.flash('error', 'EXIF scanning is not available in Drive mode. Run the scan in local mode on a machine with access to LOCAL_PHOTO_ROOT, then copy data/exif.db to this server.');
-        return res.redirect('/admin/exif');
-    }
-    const { folder } = req.body as Record<string, string>;
-    const { spawn }  = require('child_process') as typeof import('child_process');
-    const args       = ['dist/scripts/scanExif.js'];
-    if (folder) args.push('--folder', folder);
-    const child = spawn('node', args, {
-        detached: false,
-        stdio:    ['ignore', 'ignore', 'ignore'],
-        cwd:      require('path').join(__dirname, '../..'),
-    });
-    child.on('close', (code: number | null) => {
-        const msg = `EXIF scan completed${folder ? ' for "' + folder + '"' : ' (full library)'} — exit code: ${code ?? 0}`;
-        logger.info(msg);
-        process.stdout.write('\n✓ ' + msg + '\n\n');
-    });
-    child.unref();
-    logger.info(`EXIF scan triggered via Admin UI — folder: ${folder || '(full library)'}`);
-    req.flash('success', `EXIF scan started${folder ? ' for "' + folder + '"' : ' (full library)'}. Progress is written to data/davesgaze.log.`);
-    res.redirect('/admin/exif');
-});
+// ── Legacy URL redirects ─────────────────────────────────────────────────────
+// Old bookmarks / links in prior screenshots / external documentation keep
+// working. 301s because the new URLs are the canonical ones going forward.
+router.get('/exif',   requireAdmin, (_req, res) => res.redirect(301, '/admin/database'));
+router.get('/import', requireAdmin, (_req, res) => res.redirect(301, '/admin/database'));
 
 // GET /admin/galleries
 router.get('/galleries', requireAdmin, (_req: Request, res: Response) => {

@@ -1677,7 +1677,9 @@ body.admin-page { background: #0f0f0f; }
 .file-drop-zone:hover { border-color: var(--gold); color: var(--gold); }
 .file-drop-zone span { font-size: 0.9rem; }
 .file-drop-zone small { font-size: 0.7rem; letter-spacing: 0.1em; }
-input[type="file"] { display: none; }
+/* Only hide native file inputs inside a styled drop zone — bare file
+   inputs in ordinary forms must remain visible and clickable. */
+.file-drop-zone input[type="file"] { display: none; }
 
 /* Admin photo grid */
 .admin-photo-grid {

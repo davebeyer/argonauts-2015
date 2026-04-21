@@ -70,13 +70,25 @@ Two panels:
 
 A **Site Settings** card on the dashboard links here.
 
-### `/admin/exif` — EXIF Database
+### `/admin/database` — Database Management
 
-The most-used admin page for metadata management.
+Everything that gets data *into* the server lives on one page.
 
-**Scan controls** — trigger a full scan of `LOCAL_PHOTO_ROOT` or select a specific subfolder from the dropdown. Progress is logged to `data/davesgaze.log`.
+**Current state** — photo/video counts indexed, on-disk sizes of `exif.db` and `galleries.json`, and the configured `LOCAL_PHOTO_ROOT`.
 
-**Ratings Browser** — shows photo counts per star rating (1–5). Each row has:
+**Scan EXIF metadata** — trigger a full scan of `LOCAL_PHOTO_ROOT` or select a specific subfolder from the dropdown. Progress is logged to `data/davesgaze.log`. The scan is disabled when `LOCAL_PHOTO_ROOT` is missing or unreadable (e.g. on a cloud server with no local photos) — upload a pre-built DB instead.
+
+**Upload database & config** — drop a new `exif.db` and/or `galleries.json` directly onto the server. Each file is validated before it replaces the live copy; the previous version is archived under `data/archive/` with a timestamp. The SQLite connection is reopened automatically; no server restart needed.
+
+**Recent archives** — lists the last 10 versions of each file kept under `data/archive/`. Roll back by copying an archive file over the current one and restarting the server.
+
+Old URLs `/admin/exif` and `/admin/import` permanently redirect here.
+
+### `/admin/data-explorer` — Data Explorer
+
+Read-only browser over the indexed library.
+
+**Ratings Browser** — photo counts per star rating (1–5). Each row has:
 - *Exactly* — only photos with that exact rating
 - *Or higher* — that rating and above
 

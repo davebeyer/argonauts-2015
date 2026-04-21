@@ -24,6 +24,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import Database from 'better-sqlite3';
 import { closeDb, getDb } from './exifDb';
+import { usingDrive } from './photoSource';
 import { logger } from './logger';
 
 const DATA_DIR     = path.join(__dirname, '../../data');
@@ -57,6 +58,11 @@ export interface ValidationResult {
     message: string;
     // For EXIF DBs: row count of photos table when ok; -1 otherwise.
     photoCount?: number;
+    // For EXIF DBs: how many rows have a non-null drive_file_id.
+    // Used to detect a DB that was scanned without the Drive mapping step,
+    // which would cause every photo URL to silently fall back to local disk
+    // when the server is running in Drive mode.
+    driveIdCount?: number;
 }
 
 /**
@@ -92,7 +98,16 @@ export function validateExifDb(filePath: string): ValidationResult {
             return { ok: false, message: `Uploaded database contains zero photos; refusing to overwrite the current database with an empty one.` };
         }
 
-        return { ok: true, message: `OK — ${n} photo rows`, photoCount: n };
+        const { d } = db.prepare(
+            `SELECT COUNT(*) AS d FROM photos WHERE drive_file_id IS NOT NULL AND drive_file_id != ''`
+        ).get() as { d: number };
+
+        return {
+            ok:           true,
+            message:      `OK — ${n} photo rows (${d} with drive_file_id)`,
+            photoCount:   n,
+            driveIdCount: d,
+        };
     } catch (err: any) {
         return { ok: false, message: `Could not open uploaded file as SQLite: ${err?.message || err}` };
     } finally {
@@ -230,11 +245,27 @@ export function importExifDb(incomingPath: string): ImportOutcome {
 
     pruneArchives('exif', '.db');
 
-    logger.info(`Imported new exif.db via admin upload — ${v.photoCount} photos${archived ? `; previous archived to ${path.basename(archived)}` : ''}`);
+    logger.info(`Imported new exif.db via admin upload — ${v.photoCount} photos, ${v.driveIdCount} with drive_file_id${archived ? `; previous archived to ${path.basename(archived)}` : ''}`);
+
+    // Drive-mode sanity check: a DB with zero populated drive_file_id values
+    // means the Drive mapping step never ran. In Drive mode, every photo URL
+    // will silently fall back to /photos/galleries/... (local disk), which is
+    // exactly what this server is set up to avoid. Warn loudly but don't block
+    // — the photographer may be replacing the DB intentionally and running
+    // the mapping step separately.
+    const unmapped = usingDrive() && v.driveIdCount === 0 && (v.photoCount ?? 0) > 0;
+    if (unmapped) {
+        logger.warn(`Imported DB has 0 drive_file_id values while server is in Drive mode — photo URLs will fall back to local disk. Re-scan locally with PHOTO_SOURCE=drive set and GOOGLE_DRIVE_ROOT_FOLDER_ID configured, then re-import.`);
+    }
+
+    const baseMsg = `Imported new exif.db (${v.photoCount} photos, ${v.driveIdCount} with drive_file_id)${archived ? `; previous archived as ${path.basename(archived)}` : ''}.`;
+    const warnMsg = unmapped
+        ? ` WARNING: this server is in Drive mode but the uploaded DB has no Drive file IDs mapped. Every photo URL will fall back to local disk. Re-scan locally with PHOTO_SOURCE=drive (and GOOGLE_DRIVE_ROOT_FOLDER_ID set), then re-import.`
+        : '';
     return {
-        imported:  true,
+        imported: true,
         archived,
-        message:   `Imported new exif.db (${v.photoCount} photos)${archived ? `; previous archived as ${path.basename(archived)}` : ''}.`,
+        message:  baseMsg + warnMsg,
     };
 }
 

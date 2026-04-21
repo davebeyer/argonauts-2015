@@ -2,5 +2,8 @@
 google-api-config.json
 service-account.json
 
+# AWS Access Keys for user "Claude-CLIP"
+Claude-CLI_accessKeys.csv
+
 # Site identity config
 site.json

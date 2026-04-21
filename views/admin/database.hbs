@@ -1,0 +1,134 @@
+<div class="admin-section">
+  <div class="admin-header">
+    <div>
+      <a href="/admin" class="admin-breadcrumb">Dashboard</a>
+      <h1>Database Management</h1>
+    </div>
+  </div>
+
+  {{!-- ── Current state on this server ───────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Current state</h2>
+    <p class="admin-hint">
+      {{#if photoCount}}
+        <strong>{{photoCount}}</strong> photos
+        {{#if videoCount}}&nbsp;·&nbsp; <strong>{{videoCount}}</strong> videos{{/if}}
+        {{#if lastScanned}}&nbsp;·&nbsp; Last scan: <code>{{lastScanned}}</code>{{/if}}
+      {{else}}
+        No photos indexed yet &mdash; run a scan below, or seed this server by uploading an <code>exif.db</code>.
+      {{/if}}
+    </p>
+    <p class="admin-hint">
+      <code>data/exif.db</code>:
+      {{#if dbSizeMb}}{{dbSizeMb}} MB{{else}}<em>not present</em>{{/if}}
+      &nbsp;·&nbsp;
+      <code>data/galleries.json</code>:
+      {{#if galleriesSizeKb}}{{galleriesSizeKb}} KB{{else}}<em>not present</em>{{/if}}
+      &nbsp;·&nbsp;
+      Photo source: <code>{{localRoot}}</code>
+    </p>
+  </div>
+
+  {{!-- ── Scan EXIF ──────────────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Scan EXIF metadata</h2>
+    {{#unless canScan}}
+    <div class="flash-error" style="margin-top:16px;">
+      <strong>EXIF scanning requires a local photos directory.</strong><br>
+      <code>LOCAL_PHOTO_ROOT</code> is not set, or does not point at a readable directory
+      on this machine. Set it in <code>.env</code> on a machine that has the photo library
+      on local disk, run the scan there, and then upload <code>data/exif.db</code> below.
+    </div>
+    {{else}}
+    {{#if driveMode}}
+    <p class="admin-hint">
+      <strong>Drive mode is active on this server,</strong> but <code>LOCAL_PHOTO_ROOT</code>
+      is readable so you can still run a scan here. If Google Drive credentials are
+      configured, the scan will also populate <code>drive_file_id</code> mappings, so the
+      resulting <code>exif.db</code> is directly usable on a Drive-mode server.
+    </p>
+    {{else}}
+    <p class="admin-hint">
+      Already have an <code>exif.db</code> from another machine? You can upload it
+      below instead of running a local scan.
+    </p>
+    {{/if}}
+    <p class="admin-hint">
+      Progress is written to <code>data/davesgaze.log</code>.
+      Set <code>LOG_LEVEL=DEBUG</code> in .env to log every individual photo.
+    </p>
+    <form method="POST" action="/admin/database/scan" class="exif-scan-form" style="margin-top:20px;">
+      <div class="form-group" style="margin-bottom:12px;">
+        <label style="display:block;margin-bottom:6px;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--mid);">
+          Folder to scan
+        </label>
+        <select name="folder" class="exif-folder-select">
+          {{#each folderChoices}}
+            <option value="{{value}}">{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <button type="submit" class="btn-primary">Start Scan</button>
+    </form>
+    {{/unless}}
+  </div>
+
+  {{!-- ── Upload new files ──────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Upload database &amp; config</h2>
+    <p class="admin-hint" style="margin-bottom:16px;">
+      Pick either file, or both. Each uploaded file is validated before it
+      replaces the live copy; the previous version is archived under
+      <code>data/archive/</code> with a timestamp so you can roll back if needed.
+      The database connection is reopened automatically &mdash; no server restart required.
+    </p>
+    <form method="POST" action="/admin/database/import" enctype="multipart/form-data" class="settings-form">
+      <div class="form-group" style="margin-bottom:18px;">
+        <label style="display:block;margin-bottom:6px;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--mid);">
+          exif.db <small style="text-transform:none;letter-spacing:normal;">(SQLite EXIF database)</small>
+        </label>
+        <input type="file" name="exifDb" accept=".db,application/octet-stream">
+      </div>
+      <div class="form-group" style="margin-bottom:18px;">
+        <label style="display:block;margin-bottom:6px;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--mid);">
+          galleries.json <small style="text-transform:none;letter-spacing:normal;">(gallery &amp; library configuration)</small>
+        </label>
+        <input type="file" name="galleriesJson" accept=".json,application/json">
+      </div>
+      <button type="submit" class="btn-primary">Upload &amp; Import</button>
+    </form>
+  </div>
+
+  {{!-- ── Recent archives ───────────────────────────────────────────────── --}}
+  <div class="admin-card-panel">
+    <h2>Recent archives</h2>
+    {{#if archives.length}}
+      <p class="admin-hint">
+        The most recent 10 versions of each file are kept. Older ones are pruned automatically.
+        To roll back, copy a file from <code>data/archive/</code> over the current one and restart the server.
+      </p>
+      <table class="ratings-list" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr style="text-align:left;border-bottom:1px solid var(--mid);">
+            <th style="padding:6px 8px;">File</th>
+            <th style="padding:6px 8px;">Kind</th>
+            <th style="padding:6px 8px;">Size</th>
+            <th style="padding:6px 8px;">Archived</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each archives}}
+            <tr>
+              <td style="padding:6px 8px;"><code>{{name}}</code></td>
+              <td style="padding:6px 8px;">{{stem}}</td>
+              <td style="padding:6px 8px;">{{sizeMb}} MB</td>
+              <td style="padding:6px 8px;"><code>{{mtime}}</code></td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    {{else}}
+      <p class="admin-hint">No archives yet. The first upload will create <code>data/archive/</code>.</p>
+    {{/if}}
+  </div>
+</div>
