@@ -30,3 +30,6 @@ Thumbs.db
 
 # Claude Code machine-specific context
 CLAUDE.local.md
+
+# Emacs prev files
+*~
